@@ -1,0 +1,310 @@
+ 
+@page "/refinery"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+@using Petroflow.Data
+@using RefineryModel = Petroflow.Models.Refinery
+
+@inject RefineryService RefineryService
+
+<PageTitle>Refinery Facilities | Petroflow</PageTitle>
+
+<div class="management-page refinery-page">
+
+    <header class="refinery-header">
+        <div>
+            <span class="refinery-eyebrow">PETROFLOW / PROCESSING INFRASTRUCTURE</span>
+            <h1>Refinery Facilities</h1>
+            <p>Manage refining locations and registered processing capacity.</p>
+        </div>
+        <div class="refinery-header-code">
+            <span>FACILITY MANAGEMENT</span>
+            <strong>RF / 04</strong>
+        </div>
+    </header>
+
+    <div class="refinery-overview">
+        <div>
+            <span>REGISTERED FACILITIES</span>
+            <strong>@refineries.Count.ToString("00")</strong>
+            <small>Refinery records in database</small>
+        </div>
+        <div>
+            <span>COMBINED PROCESSING CAPACITY</span>
+            <strong>@refineries.Sum(x => x.ProcessingCapacity).ToString("N2")</strong>
+            <small>Total registered capacity in barrels</small>
+        </div>
+        <div>
+            <span>WORKSPACE MODE</span>
+            <strong>@(isEditing ? "EDIT FACILITY" : "NEW FACILITY")</strong>
+            <small>@(isEditing ? "Updating an existing record" : "Ready for registration")</small>
+        </div>
+    </div>
+
+    <div class="refinery-workspace">
+
+        <section class="refinery-form-panel">
+            <div class="refinery-section-heading">
+                <div>
+                    <span class="refinery-eyebrow">FACILITY INFORMATION</span>
+                    <h2>@(isEditing ? "Update Facility" : "Register Facility")</h2>
+                </div>
+                <span class="refinery-index">01</span>
+            </div>
+
+            <div class="refinery-field">
+                <label>REFINERY NAME</label>
+                <input @bind="refineryName" placeholder="Enter refinery name" />
+            </div>
+
+            <div class="refinery-field">
+                <label>FACILITY LOCATION</label>
+                <input @bind="location" placeholder="Enter city or location" />
+            </div>
+
+            <div class="refinery-field">
+                <label>PROCESSING CAPACITY (BARRELS)</label>
+                <input type="number" min="0" step="0.01"
+                       @bind="processingCapacity" />
+            </div>
+
+            <div class="refinery-form-actions">
+                <button class="refinery-primary" @onclick="SaveRefinery">
+                    @(isEditing ? "Save Changes" : "Register Facility")
+                </button>
+                <button class="refinery-secondary" @onclick="ClearForm">Reset</button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(message))
+            {
+                <div class="refinery-message">@message</div>
+            }
+
+            <div class="refinery-note">
+                <span>REGISTRATION REQUIREMENTS</span>
+                <p>Facility name, location and a positive processing capacity are required.</p>
+            </div>
+        </section>
+
+        <section class="refinery-register-panel">
+            <div class="refinery-section-heading">
+                <div>
+                    <span class="refinery-eyebrow">FACILITY DATABASE</span>
+                    <h2>Registered Refineries</h2>
+                    <p>Review and manage your refining infrastructure.</p>
+                </div>
+                <div class="refinery-record-count">
+                    <strong>@refineries.Count.ToString("00")</strong>
+                    <span>FACILITIES</span>
+                </div>
+            </div>
+
+            @if (refineries.Count == 0)
+            {
+                <div class="refinery-empty">
+                    <span>NO FACILITIES REGISTERED</span>
+                    <p>Registered refinery facilities will appear here.</p>
+                </div>
+            }
+            else
+            {
+                <div class="refinery-table-wrap">
+                    <table class="refinery-table">
+                        <thead>
+                            <tr>
+                                <th>FACILITY ID</th>
+                                <th>REFINERY NAME</th>
+                                <th>LOCATION</th>
+                                <th>PROCESSING CAPACITY</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in refineries)
+                            {
+                                <tr>
+                                    <td class="refinery-id">#@item.RefineryId.ToString("000")</td>
+                                    <td class="refinery-name">@item.RefineryName</td>
+                                    <td>@item.Location</td>
+                                    <td class="refinery-capacity">@item.ProcessingCapacity.ToString("N2")</td>
+                                    <td>
+                                        <div class="refinery-actions">
+                                            <button @onclick="() => EditRefinery(item)">Edit</button>
+                                            <button @onclick="() => DeleteRefinery(item.RefineryId)">Delete</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <div class="refinery-footer">
+                <span>PETROFLOW FACILITY REGISTER</span>
+                <span>@refineries.Count TOTAL RECORDS</span>
+            </div>
+        </section>
+    </div>
+</div>
+
+<style>
+.refinery-page { color:#242930; }
+.refinery-header { background:#17191d; color:#fff; padding:30px 34px; display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; margin-bottom:16px; border:1px solid #30343a; }
+.refinery-eyebrow { display:block; color:#9299a2; font-size:10px; font-weight:800; letter-spacing:1.7px; margin-bottom:9px; }
+.refinery-header h1 { font-size:29px; font-weight:700; letter-spacing:-1px; margin:0 0 7px; }
+.refinery-header p { color:#aeb4bc; font-size:13px; margin:0; }
+.refinery-header-code { border-left:1px solid #555b63; padding:5px 0 5px 20px; }
+.refinery-header-code span,.refinery-header-code strong { display:block; }
+.refinery-header-code span { color:#9da4ad; font-size:9px; letter-spacing:1.2px; }
+.refinery-header-code strong { font-size:22px; margin-top:5px; }
+.refinery-overview { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:17px; }
+.refinery-overview > div { background:#fff; border:1px solid #dfe2e6; padding:18px 20px; }
+.refinery-overview > div:first-child { background:#f0f1f2; }
+.refinery-overview span { display:block; color:#77808a; font-size:9px; font-weight:800; letter-spacing:1px; }
+.refinery-overview strong { display:block; font-size:23px; color:#252a30; margin:8px 0 3px; }
+.refinery-overview small { color:#9299a2; font-size:10px; }
+.refinery-workspace { display:grid; grid-template-columns:minmax(270px,.75fr) minmax(0,1.7fr); gap:16px; align-items:start; }
+.refinery-form-panel,.refinery-register-panel { background:#fff; border:1px solid #dfe2e6; padding:25px; min-width:0; }
+.refinery-section-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; border-bottom:1px solid #e7e9ec; padding-bottom:18px; margin-bottom:21px; }
+.refinery-section-heading h2 { font-size:20px; font-weight:700; margin:0 0 5px; }
+.refinery-section-heading p { color:#858c95; font-size:12px; margin:0; }
+.refinery-index { color:#d5d9de; font-size:27px; font-weight:700; }
+.refinery-field { margin-bottom:17px; }
+.refinery-field label { display:block; font-size:10px; font-weight:800; letter-spacing:1px; color:#626b75; margin-bottom:8px; }
+.refinery-field input { width:100%; padding:11px 12px; border:1px solid #d9dde2; background:#fafafa; color:#2b3036; font-size:12px; outline:none; border-radius:0; }
+.refinery-field input:focus { border-color:#7c91a4; background:#fff; }
+.refinery-form-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:21px; }
+.refinery-primary,.refinery-secondary { padding:11px 15px; border:1px solid #252a30; font-size:11px; font-weight:700; cursor:pointer; }
+.refinery-primary { background:#202329; color:#fff; }
+.refinery-secondary { background:#fff; color:#343a42; border-color:#d4d8dd; }
+.refinery-primary:hover { background:#3b424b; }
+.refinery-secondary:hover { background:#f1f2f3; }
+.refinery-message { padding:11px 13px; background:#f2f3f4; border:1px solid #dfe2e6; color:#515b66; margin-top:15px; font-size:12px; }
+.refinery-note { border-top:1px solid #e7e9ec; margin-top:24px; padding-top:15px; }
+.refinery-note span { font-size:9px; font-weight:800; letter-spacing:1px; color:#77818b; }
+.refinery-note p { color:#9299a2; font-size:11px; margin:6px 0 0; }
+.refinery-record-count { text-align:right; }
+.refinery-record-count strong { display:block; font-size:24px; }
+.refinery-record-count span { color:#858c95; font-size:9px; letter-spacing:1px; }
+.refinery-table-wrap { overflow-x:auto; }
+.refinery-table { width:100%; min-width:620px; border-collapse:collapse; }
+.refinery-table th { background:#f0f1f2; color:#69717b; font-size:9px; letter-spacing:.8px; text-align:left; padding:13px 10px; border-bottom:1px solid #dfe2e6; white-space:nowrap; }
+.refinery-table td { padding:14px 10px; color:#5e6670; font-size:11px; border-bottom:1px solid #eceef0; }
+.refinery-id { color:#858c95 !important; font-weight:700; }
+.refinery-name,.refinery-capacity { color:#30363d !important; font-weight:700; }
+.refinery-actions { display:flex; gap:5px; }
+.refinery-actions button { padding:6px 9px; background:#fff; border:1px solid #d8dce1; color:#46515c; font-size:10px; cursor:pointer; }
+.refinery-actions button:hover { background:#f0f2f4; }
+.refinery-empty { text-align:center; padding:50px 15px; border:1px dashed #d8dce1; }
+.refinery-empty span { font-size:10px; font-weight:800; letter-spacing:1px; color:#858c95; }
+.refinery-empty p { color:#9299a2; font-size:12px; margin:8px 0 0; }
+.refinery-footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; border-top:1px solid #e7e9ec; margin-top:16px; padding-top:13px; color:#9299a2; font-size:9px; letter-spacing:1px; }
+@@media(max-width:950px) { .refinery-workspace { grid-template-columns:1fr; } }
+@@media(max-width:650px) { .refinery-header { padding:23px 19px; } .refinery-header h1 { font-size:24px; } .refinery-overview { grid-template-columns:1fr; } .refinery-form-panel,.refinery-register-panel { padding:18px; } }
+</style>
+
+@code {
+    private string refineryName = "";
+    private string location = "";
+    private decimal processingCapacity;
+
+    private int editingId;
+    private bool isEditing;
+    private string message = "";
+
+    private List<RefineryModel> refineries = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRefineries();
+    }
+
+    private async Task LoadRefineries()
+    {
+        try
+        {
+            refineries = await RefineryService.GetRefineries();
+        }
+        catch (Exception ex)
+        {
+            message = "Database error: " + ex.Message;
+        }
+    }
+
+    private async Task SaveRefinery()
+    {
+        if (string.IsNullOrWhiteSpace(refineryName) ||
+            string.IsNullOrWhiteSpace(location) ||
+            processingCapacity <= 0)
+        {
+            message = "Please enter all required information.";
+            return;
+        }
+
+        try
+        {
+            RefineryModel refinery = new()
+            {
+                RefineryId = editingId,
+                RefineryName = refineryName,
+                Location = location,
+                ProcessingCapacity = processingCapacity
+            };
+
+            if (isEditing)
+            {
+                await RefineryService.UpdateRefinery(refinery);
+                message = "Refinery updated successfully!";
+            }
+            else
+            {
+                await RefineryService.AddRefinery(refinery);
+                message = "Refinery registered successfully!";
+            }
+
+            ClearForm();
+            await LoadRefineries();
+        }
+        catch (Exception ex)
+        {
+            message = "Error: " + ex.Message;
+        }
+    }
+
+    private void EditRefinery(RefineryModel item)
+    {
+        editingId = item.RefineryId;
+        refineryName = item.RefineryName;
+        location = item.Location;
+        processingCapacity = item.ProcessingCapacity;
+        isEditing = true;
+        message = "Editing refinery #" + item.RefineryId;
+    }
+
+    private async Task DeleteRefinery(int id)
+    {
+        try
+        {
+            await RefineryService.DeleteRefinery(id);
+            message = "Refinery deleted successfully!";
+            if (editingId == id)
+                ClearForm();
+            await LoadRefineries();
+        }
+        catch (Exception ex)
+        {
+            message = "Delete error: " + ex.Message;
+        }
+    }
+
+    private void ClearForm()
+    {
+        refineryName = "";
+        location = "";
+        processingCapacity = 0;
+        editingId = 0;
+        isEditing = false;
+    }
+}

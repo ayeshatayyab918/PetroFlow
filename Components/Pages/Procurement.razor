@@ -1,0 +1,1105 @@
+@page "/procurement"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+@using Petroflow.Data
+@using ProcurementModel = Petroflow.Models.Procurement
+@using SupplierModel = Petroflow.Models.Supplier
+@using Microsoft.JSInterop
+
+@inject SupplierService SupplierService
+@inject ProcurementService ProcurementService
+@inject IJSRuntime JS
+
+<PageTitle>Procurement Management | Petroflow</PageTitle>
+
+<div class="procurement-page">
+
+    <header class="page-header">
+        <div>
+            <span class="eyebrow">PETROFLOW / SUPPLY CHAIN</span>
+            <h1>Procurement Management</h1>
+            <p>Control crude oil purchasing, supplier allocation and expenditure.</p>
+        </div>
+        <div class="header-reference">
+            <span>PROCUREMENT CONTROL</span>
+            <strong>PR / 01</strong>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="notice error-notice">@errorMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(successMessage))
+    {
+        <div class="notice success-notice">@successMessage</div>
+    }
+
+    <section class="metrics-grid">
+        <div class="metric-card">
+            <span class="metric-label">TOTAL PURCHASE ORDERS</span>
+            <strong>@records.Count</strong>
+            <small>All recorded orders</small>
+        </div>
+
+        <div class="metric-card">
+            <span class="metric-label">TOTAL SUPPLIERS</span>
+            <strong>@suppliers.Count</strong>
+            <small>Registered supplier network</small>
+        </div>
+
+        <div class="metric-card">
+            <span class="metric-label">TOTAL QUANTITY</span>
+            <strong>@TotalQuantity.ToString("N2")</strong>
+            <small>Crude oil purchased</small>
+        </div>
+
+        <div class="metric-card">
+            <span class="metric-label">TOTAL PROCUREMENT VALUE</span>
+            <strong>@TotalValue.ToString("N2")</strong>
+            <small>Recorded purchase expenditure</small>
+        </div>
+    </section>
+
+    <section class="status-overview">
+        <div>
+            <span>PENDING</span>
+            <strong>@CountByStatus("Pending")</strong>
+        </div>
+        <div>
+            <span>APPROVED</span>
+            <strong>@CountByStatus("Approved")</strong>
+        </div>
+        <div>
+            <span>COMPLETED</span>
+            <strong>@CountByStatus("Completed")</strong>
+        </div>
+        <div>
+            <span>CANCELLED</span>
+            <strong>@CountByStatus("Cancelled")</strong>
+        </div>
+    </section>
+
+    <section class="workspace panel">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">PURCHASE ORDER WORKSPACE</span>
+                <h2>@(isEditing ? "Edit Purchase Order" : "Create Purchase Order")</h2>
+                <p>Enter purchasing details and review the calculated order value.</p>
+            </div>
+            <span class="section-number">01</span>
+        </div>
+
+        @if (isLoading)
+        {
+            <div class="empty-state">Loading procurement information...</div>
+        }
+        else if (suppliers.Count == 0)
+        {
+            <div class="notice error-notice">
+                No registered suppliers are available. Register a supplier before creating a purchase order.
+            </div>
+        }
+
+        <form @onsubmit="SaveProcurement" @onsubmit:preventDefault novalidate>
+
+            <div class="form-grid">
+
+                <div class="field field-wide">
+                    <label>SUPPLIER</label>
+                    <select @bind="supplierId" disabled="@isBusy">
+                        <option value="0">Select registered supplier</option>
+                        @foreach (var supplier in suppliers)
+                        {
+                            <option value="@supplier.SupplierId">
+                                @supplier.SupplierName
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>PRODUCT</label>
+                    <input value="Crude Oil" disabled />
+                </div>
+
+                <div class="field">
+                    <label>ORDER STATUS</label>
+                    <select @bind="status" disabled="@isBusy">
+                        <option value="Pending">Pending</option>
+                        <option value="Approved">Approved</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Cancelled">Cancelled</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>QUANTITY</label>
+                    <input type="number"
+                           step="0.01"
+                           min="0.01"
+                           @bind="quantity"
+                           @bind:event="oninput"
+                           disabled="@isBusy" />
+                </div>
+
+                <div class="field">
+                    <label>PRICE PER UNIT</label>
+                    <input type="number"
+                           step="0.01"
+                           min="0.01"
+                           @bind="pricePerUnit"
+                           @bind:event="oninput"
+                           disabled="@isBusy" />
+                </div>
+
+                <div class="field field-wide">
+                    <label>ORDER DATE</label>
+                    <input type="date"
+                           @bind="orderDate"
+                           disabled="@isBusy" />
+                </div>
+
+            </div>
+
+            <div class="total-panel">
+                <div>
+                    <span>ESTIMATED ORDER VALUE</span>
+                    <small>Quantity × price per unit</small>
+                </div>
+                <strong>@CalculatedTotal.ToString("N2")</strong>
+            </div>
+
+            <div class="form-actions">
+
+                <button type="button"
+                        class="primary-button"
+                        @onclick="SaveProcurement"
+                        disabled="@isBusy">
+                    @(isBusy ? "PROCESSING..." : isEditing ? "UPDATE ORDER" : "CREATE ORDER")
+                </button>
+
+                <button type="button"
+                        class="secondary-button"
+                        @onclick="ClearForm"
+                        disabled="@isBusy">
+                    RESET FORM
+                </button>
+
+            </div>
+
+        </form>
+    </section>
+
+    <section class="register-section panel">
+
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">DATABASE MANAGEMENT</span>
+                <h2>Procurement Register</h2>
+                <p>Search, filter and manage recorded purchase orders.</p>
+            </div>
+            <button type="button"
+                    class="secondary-button"
+                    @onclick="LoadData"
+                    disabled="@isBusy">
+                REFRESH DATA
+            </button>
+        </div>
+
+        <div class="filter-grid">
+            <div class="field">
+                <label>SEARCH RECORDS</label>
+                <input type="search"
+                       @bind="searchText"
+                       @bind:event="oninput"
+                       placeholder="Search supplier, product or order ID..." />
+            </div>
+
+            <div class="field">
+                <label>FILTER BY STATUS</label>
+                <select @bind="statusFilter">
+                    <option value="All">All statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label>SORT RECORDS</label>
+                <select @bind="sortOrder">
+                    <option value="Newest">Newest first</option>
+                    <option value="Oldest">Oldest first</option>
+                    <option value="Highest">Highest value</option>
+                    <option value="Lowest">Lowest value</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="results-line">
+            <span>SHOWING @FilteredRecords.Count OF @records.Count RECORDS</span>
+            <span>LIVE DATABASE REGISTER</span>
+        </div>
+
+        @if (isLoading)
+        {
+            <div class="empty-state">Loading records...</div>
+        }
+        else if (FilteredRecords.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>NO MATCHING RECORDS</strong>
+                <p>Try changing your search or status filter.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ORDER ID</th>
+                            <th>SUPPLIER</th>
+                            <th>PRODUCT</th>
+                            <th>QUANTITY</th>
+                            <th>UNIT PRICE</th>
+                            <th>TOTAL COST</th>
+                            <th>ORDER DATE</th>
+                            <th>STATUS</th>
+                            <th>ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in FilteredRecords)
+                        {
+                            <tr @key="item.ProcurementId">
+                                <td class="muted-cell">#@item.ProcurementId.ToString("000")</td>
+                                <td class="strong-cell">@item.SupplierName</td>
+                                <td>@item.ProductName</td>
+                                <td>@item.Quantity.ToString("N2")</td>
+                                <td>@item.PricePerUnit.ToString("N2")</td>
+                                <td class="strong-cell">@item.TotalCost.ToString("N2")</td>
+                                <td>@item.OrderDate.ToString("dd MMM yyyy")</td>
+                                <td>
+                                    <span class="@GetStatusClass(item.Status)">
+                                        @item.Status
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="action-group">
+                                        <button type="button"
+                                                class="edit-button"
+                                                @onclick="() => EditProcurement(item)"
+                                                disabled="@isBusy">
+                                            EDIT
+                                        </button>
+                                        <button type="button"
+                                                class="delete-button"
+                                                @onclick="() => DeleteProcurement(item)"
+                                                disabled="@isBusy">
+                                            DELETE
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="register-footer">
+            <span>PETROFLOW PROCUREMENT DATABASE</span>
+            <span>@FilteredRecords.Count DISPLAYED RECORDS</span>
+        </div>
+
+    </section>
+
+</div>
+
+@code {
+    private List<SupplierModel> suppliers = new();
+    private List<ProcurementModel> records = new();
+
+    private int supplierId;
+    private int editingId;
+
+    private decimal quantity;
+    private decimal pricePerUnit;
+
+    private DateTime orderDate = DateTime.Today;
+
+    private string status = "Pending";
+    private string statusFilter = "All";
+    private string sortOrder = "Newest";
+    private string searchText = "";
+
+    private string errorMessage = "";
+    private string successMessage = "";
+
+    private bool isEditing;
+    private bool isBusy;
+    private bool isLoading = true;
+
+    private decimal CalculatedTotal => quantity * pricePerUnit;
+
+    private decimal TotalQuantity =>
+        records.Sum(x => x.Quantity);
+
+    private decimal TotalValue =>
+        records.Sum(x => x.TotalCost);
+
+    private List<ProcurementModel> FilteredRecords
+    {
+        get
+        {
+            IEnumerable<ProcurementModel> result = records;
+
+            if (!string.IsNullOrWhiteSpace(searchText))
+            {
+                result = result.Where(x =>
+                    x.SupplierName.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                    x.ProductName.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                    x.ProcurementId.ToString().Contains(searchText));
+            }
+
+            if (statusFilter != "All")
+            {
+                result = result.Where(x =>
+                    x.Status.Equals(statusFilter, StringComparison.OrdinalIgnoreCase));
+            }
+
+            result = sortOrder switch
+            {
+                "Oldest" => result.OrderBy(x => x.OrderDate),
+                "Highest" => result.OrderByDescending(x => x.TotalCost),
+                "Lowest" => result.OrderBy(x => x.TotalCost),
+                _ => result.OrderByDescending(x => x.ProcurementId)
+            };
+
+            return result.ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private int CountByStatus(string value)
+    {
+        return records.Count(x =>
+            x.Status.Equals(value, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private string GetStatusClass(string value)
+    {
+        return value.ToLowerInvariant() switch
+        {
+            "completed" => "status status-completed",
+            "approved" => "status status-approved",
+            "cancelled" => "status status-cancelled",
+            _ => "status status-pending"
+        };
+    }
+
+    private async Task LoadData()
+    {
+        isLoading = true;
+        errorMessage = "";
+
+        try
+        {
+            suppliers = await SupplierService.GetSuppliers();
+            records = await ProcurementService.GetProcurements();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Unable to load procurement data. Check the local PetroflowDB connection and the Suppliers/Procurement tables. Details: " + ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task SaveProcurement()
+    {
+        if (isBusy)
+            return;
+
+        errorMessage = "";
+
+        if (isLoading)
+        {
+            errorMessage = "Procurement data is still loading. Please click Refresh Data, then try again.";
+            return;
+        }
+
+        successMessage = "";
+
+        if (suppliers.Count == 0)
+        {
+            errorMessage = "No suppliers are loaded. Open Supplier Management, confirm that suppliers are registered, then return here and select Refresh Data.";
+            return;
+        }
+
+        if (supplierId <= 0)
+        {
+            errorMessage = "Please select a supplier.";
+            return;
+        }
+
+        if (!suppliers.Any(x => x.SupplierId == supplierId))
+        {
+            errorMessage = "The selected supplier is not available.";
+            return;
+        }
+
+        if (quantity <= 0 || pricePerUnit <= 0)
+        {
+            errorMessage = "Quantity and unit price must be greater than zero.";
+            return;
+        }
+
+        if (quantity > 1000000000 || pricePerUnit > 1000000000)
+        {
+            errorMessage = "The entered quantity or price is too large.";
+            return;
+        }
+
+        if (orderDate.Date > DateTime.Today)
+        {
+            errorMessage = "Order date cannot be in the future.";
+            return;
+        }
+
+        isBusy = true;
+
+        try
+        {
+            ProcurementModel item = new()
+            {
+                ProcurementId = editingId,
+                SupplierId = supplierId,
+                ProductName = "Crude Oil",
+                Quantity = quantity,
+                PricePerUnit = pricePerUnit,
+                OrderDate = orderDate.Date,
+                Status = status
+            };
+
+            if (isEditing)
+            {
+                await ProcurementService.UpdateProcurement(item);
+                successMessage = "Purchase order updated successfully.";
+            }
+            else
+            {
+                await ProcurementService.AddProcurement(item);
+                successMessage = "Purchase order created successfully.";
+            }
+
+            ClearForm();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Unable to save purchase order: " + ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private void EditProcurement(ProcurementModel item)
+    {
+        errorMessage = "";
+        successMessage = "";
+
+        editingId = item.ProcurementId;
+        supplierId = item.SupplierId;
+        quantity = item.Quantity;
+        pricePerUnit = item.PricePerUnit;
+        orderDate = item.OrderDate;
+        status = item.Status;
+
+        isEditing = true;
+    }
+
+    private async Task DeleteProcurement(ProcurementModel item)
+    {
+        errorMessage = "";
+        successMessage = "";
+
+        bool confirmed;
+
+        try
+        {
+            confirmed = await JS.InvokeAsync<bool>(
+                "confirm",
+                $"Delete procurement order #{item.ProcurementId}?"
+            );
+        }
+        catch (JSException)
+        {
+            errorMessage = "Unable to display the confirmation message.";
+            return;
+        }
+        catch (InvalidOperationException)
+        {
+            errorMessage = "JavaScript is not currently available.";
+            return;
+        }
+
+        if (!confirmed)
+            return;
+
+        isBusy = true;
+
+        try
+        {
+            await ProcurementService.DeleteProcurement(item.ProcurementId);
+
+            if (editingId == item.ProcurementId)
+                ClearForm();
+
+            successMessage = "Purchase order deleted successfully.";
+
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Unable to delete purchase order: " + ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private void ClearForm()
+    {
+        supplierId = 0;
+        editingId = 0;
+        quantity = 0;
+        pricePerUnit = 0;
+        orderDate = DateTime.Today;
+        status = "Pending";
+        isEditing = false;
+    }
+}
+
+<style>
+    .procurement-page {
+        background: #f5f5f5;
+        color: #242930;
+        min-height: 100vh;
+        padding: 28px;
+    }
+
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 20px;
+        background: #17191d;
+        border: 1px solid #30343a;
+        padding: 28px;
+        margin-bottom: 18px;
+    }
+
+    .eyebrow {
+        display: block;
+        color: #aeb4bc;
+        font-size: 10px;
+        letter-spacing: 1.8px;
+        font-weight: 700;
+        margin-bottom: 9px;
+    }
+
+    .page-header h1 {
+        font-size: 27px;
+        font-weight: 600;
+        margin: 0 0 8px;
+        color: #ffffff;
+    }
+
+    .page-header p {
+        color: #aeb4bc;
+        font-size: 12px;
+        margin: 0;
+    }
+
+    .header-reference {
+        border-left: 1px solid #555b63;
+        padding-left: 20px;
+    }
+
+    .header-reference span,
+    .header-reference strong {
+        display: block;
+    }
+
+    .header-reference span {
+        font-size: 9px;
+        color: #aeb4bc;
+        letter-spacing: 1px;
+    }
+
+    .header-reference strong {
+        font-size: 22px;
+        color: #ffffff;
+        margin-top: 5px;
+    }
+
+    .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
+    }
+
+    .metric-card {
+        background: #ffffff;
+        border: 1px solid #dfe2e6;
+        padding: 20px;
+    }
+
+    .metric-label {
+        display: block;
+        color: #626b75;
+        font-size: 9px;
+        letter-spacing: 1px;
+        font-weight: 700;
+    }
+
+    .metric-card strong {
+        display: block;
+        color: #252a30;
+        font-size: 25px;
+        font-weight: 600;
+        margin: 12px 0 5px;
+        overflow-wrap: anywhere;
+    }
+
+    .metric-card small {
+        color: #69717b;
+        font-size: 10px;
+    }
+
+    .status-overview {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border: 1px solid #dfe2e6;
+        margin-bottom: 18px;
+        background: #ffffff;
+    }
+
+    .status-overview div {
+        padding: 15px 18px;
+        border-right: 1px solid #dfe2e6;
+    }
+
+    .status-overview div:last-child {
+        border-right: none;
+    }
+
+    .status-overview span {
+        display: block;
+        color: #626b75;
+        font-size: 9px;
+        letter-spacing: 1px;
+    }
+
+    .status-overview strong {
+        display: block;
+        font-size: 21px;
+        font-weight: 600;
+        margin-top: 7px;
+        color: #252a30;
+    }
+
+    .panel {
+        background: #ffffff;
+        border: 1px solid #dfe2e6;
+        padding: 24px;
+        margin-bottom: 18px;
+    }
+
+    .section-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 15px;
+        border-bottom: 1px solid #dfe2e6;
+        padding-bottom: 18px;
+        margin-bottom: 22px;
+    }
+
+    .section-heading h2 {
+        color: #242930;
+        font-size: 19px;
+        font-weight: 600;
+        margin: 0 0 6px;
+    }
+
+    .section-heading p {
+        color: #69717b;
+        font-size: 11px;
+        margin: 0;
+    }
+
+    .section-number {
+        color: #969da5;
+        font-size: 25px;
+        font-weight: 600;
+    }
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+    }
+
+    .field-wide {
+        grid-column: span 2;
+    }
+
+    .field label {
+        display: block;
+        color: #626b75;
+        font-size: 10px;
+        letter-spacing: 1px;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+        width: 100%;
+        min-height: 42px;
+        padding: 11px 12px;
+        border: 1px solid #d9dde2;
+        background: #fafafa;
+        color: #242930;
+        font-size: 12px;
+        outline: none;
+        border-radius: 0;
+        box-sizing: border-box;
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+        border-color: #555b63;
+        background: #ffffff;
+    }
+
+    .field input:disabled {
+        color: #69717b;
+        background: #f0f1f2;
+    }
+
+    .total-panel {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        background: #f0f1f2;
+        border: 1px solid #d9dde2;
+        padding: 17px 19px;
+        margin-top: 21px;
+    }
+
+    .total-panel span,
+    .total-panel small {
+        display: block;
+    }
+
+    .total-panel span {
+        color: #343a42;
+        font-size: 10px;
+        letter-spacing: 1px;
+    }
+
+    .total-panel small {
+        color: #69717b;
+        font-size: 10px;
+        margin-top: 5px;
+    }
+
+    .total-panel strong {
+        font-size: 23px;
+        color: #252a30;
+        font-weight: 600;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 9px;
+        flex-wrap: wrap;
+        margin-top: 19px;
+    }
+
+    .primary-button,
+    .secondary-button {
+        padding: 11px 17px;
+        font-size: 10px;
+        letter-spacing: 1px;
+        cursor: pointer;
+        border-radius: 0;
+    }
+
+    .primary-button {
+        background: #202329;
+        border: 1px solid #252a30;
+        color: #ffffff;
+    }
+
+    .secondary-button {
+        background: #ffffff;
+        border: 1px solid #d4d8dd;
+        color: #343a42;
+    }
+
+    .primary-button:hover {
+        background: #3b424b;
+    }
+
+    .secondary-button:hover {
+        background: #f0f1f2;
+    }
+
+    button:disabled {
+        opacity: .5;
+        cursor: not-allowed;
+    }
+
+    .filter-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr;
+        gap: 14px;
+        margin-bottom: 20px;
+    }
+
+    .results-line {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        color: #69717b;
+        font-size: 9px;
+        letter-spacing: 1px;
+        border-bottom: 1px solid #dfe2e6;
+        padding-bottom: 13px;
+        margin-bottom: 12px;
+    }
+
+    .table-wrapper {
+        overflow-x: auto;
+    }
+
+    table {
+        width: 100%;
+        min-width: 950px;
+        border-collapse: collapse;
+    }
+
+    th {
+        color: #626b75;
+        background: #f0f1f2;
+        font-size: 9px;
+        letter-spacing: .7px;
+        text-align: left;
+        padding: 13px 10px;
+        white-space: nowrap;
+        border-bottom: 1px solid #dfe2e6;
+    }
+
+    td {
+        color: #5e6670;
+        background: #ffffff;
+        font-size: 11px;
+        padding: 14px 10px;
+        border-bottom: 1px solid #eceef0;
+        white-space: nowrap;
+    }
+
+    tr:hover td {
+        background: #f7f7f7;
+    }
+
+    .muted-cell {
+        color: #69717b;
+    }
+
+    .strong-cell {
+        color: #252a30;
+        font-weight: 600;
+    }
+
+    .status {
+        display: inline-block;
+        padding: 6px 9px;
+        font-size: 9px;
+        border: 1px solid #d4d8dd;
+        color: #343a42;
+        background: #f0f1f2;
+    }
+
+    .status-completed {
+        background: #202329;
+        color: #ffffff;
+        border-color: #202329;
+    }
+
+    .status-approved {
+        background: #e3e5e8;
+        border-color: #aeb4bc;
+        color: #252a30;
+    }
+
+    .status-cancelled {
+        color: #69717b;
+        background: #ffffff;
+        border-style: dashed;
+    }
+
+    .status-pending {
+        color: #515b66;
+        background: #f0f1f2;
+    }
+
+    .action-group {
+        display: flex;
+        gap: 6px;
+    }
+
+    .edit-button,
+    .delete-button {
+        background: #ffffff;
+        border: 1px solid #d4d8dd;
+        color: #343a42;
+        padding: 7px 9px;
+        font-size: 9px;
+        cursor: pointer;
+    }
+
+    .edit-button:hover,
+    .delete-button:hover {
+        background: #f0f1f2;
+    }
+
+    .empty-state {
+        padding: 40px 15px;
+        text-align: center;
+        background: #f7f7f7;
+        border: 1px dashed #d4d8dd;
+        color: #69717b;
+        font-size: 12px;
+    }
+
+    .empty-state strong {
+        color: #343a42;
+        font-size: 11px;
+    }
+
+    .empty-state p {
+        color: #69717b;
+    }
+
+    .notice {
+        padding: 12px 15px;
+        margin-bottom: 15px;
+        border: 1px solid #d4d8dd;
+        background: #f0f1f2;
+        color: #343a42;
+        font-size: 12px;
+    }
+
+    .error-notice {
+        border-color: #777777;
+    }
+
+    .success-notice {
+        border-color: #aeb4bc;
+    }
+
+    .register-footer {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        border-top: 1px solid #dfe2e6;
+        margin-top: 17px;
+        padding-top: 13px;
+        color: #69717b;
+        font-size: 9px;
+        letter-spacing: 1px;
+    }
+
+    @@media(max-width: 950px) {
+        .metrics-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .filter-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .filter-grid .field:first-child {
+            grid-column: span 2;
+        }
+    }
+
+    @@media(max-width: 600px) {
+        .procurement-page {
+            padding: 15px;
+        }
+
+        .page-header,
+        .panel {
+            padding: 18px;
+        }
+
+        .page-header h1 {
+            font-size: 23px;
+        }
+
+        .metrics-grid,
+        .status-overview {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .status-overview div:nth-child(2) {
+            border-right: none;
+        }
+
+        .status-overview div:nth-child(-n+2) {
+            border-bottom: 1px solid #dfe2e6;
+        }
+
+        .form-grid,
+        .filter-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .field-wide,
+        .filter-grid .field:first-child {
+            grid-column: span 1;
+        }
+
+        .total-panel strong {
+            font-size: 18px;
+        }
+    }
+</style>

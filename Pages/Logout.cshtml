@@ -1,0 +1,51 @@
+
+@page
+@model Petroflow.Pages.LogoutModel
+@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign Out | PETROFLOW</title>
+    <link rel="stylesheet" href="/css/account-auth.css" />
+</head>
+<body>
+    <main class="auth-shell">
+        <div class="auth-grid"></div>
+
+        <section class="auth-card">
+            <div class="auth-brand">
+                <div class="auth-logo">P</div>
+                <div>
+                    <div class="auth-brand-name">PETROFLOW</div>
+                    <div class="auth-brand-caption">INDUSTRIAL INTELLIGENCE</div>
+                </div>
+            </div>
+
+            <div class="auth-eyebrow">SESSION MANAGEMENT</div>
+
+            <h1>Sign out?</h1>
+
+            <p class="auth-description">
+                Are you sure you want to end your Petroflow session?
+            </p>
+
+            <form method="post">
+                @Html.AntiForgeryToken()
+
+                <button class="auth-button" type="submit">
+                    CONFIRM SIGN OUT →
+                </button>
+            </form>
+
+            <div class="auth-bottom">
+                <a href="/">Return to dashboard</a>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,32 @@
+﻿
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+
+        <AuthorizeRouteView
+            RouteData="routeData"
+            DefaultLayout="typeof(MainLayout)">
+
+            <NotAuthorized>
+                <RedirectToLogin />
+            </NotAuthorized>
+
+        </AuthorizeRouteView>
+
+        <FocusOnNavigate
+            RouteData="routeData"
+            Selector="h1" />
+
+    </Found>
+
+    <NotFound>
+        <PageTitle>Page Not Found</PageTitle>
+
+        <LayoutView Layout="typeof(MainLayout)">
+            <div class="management-page">
+                <h2>Page not found</h2>
+                <p>The requested Petroflow page does not exist.</p>
+                <a href="/">Return to dashboard</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

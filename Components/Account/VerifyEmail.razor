@@ -1,0 +1,222 @@
+
+@page "/Account/VerifyEmail"
+@attribute [AllowAnonymous]
+@rendermode InteractiveServer
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@using Petroflow.Models
+@using Petroflow.Services
+
+@inject UserManager<ApplicationUser> UserManager
+@inject EmailVerificationService VerificationService
+@inject NavigationManager Navigation
+
+<PageTitle>Verify Email | PETROFLOW</PageTitle>
+
+<div class="account-page">
+    <div class="account-background">
+        <div class="account-grid"></div>
+        <div class="account-orb orb-one"></div>
+        <div class="account-orb orb-two"></div>
+    </div>
+
+    <div class="verify-panel">
+
+        <div class="verify-brand">
+            <div class="brand-symbol">P</div>
+            <span>PETROFLOW</span>
+        </div>
+
+        <div class="verify-icon">
+            <span>✉</span>
+        </div>
+
+        <span class="verify-eyebrow">ACCOUNT SECURITY</span>
+
+        <h1>Verify your email</h1>
+
+        <p class="verify-description">
+            Enter the six-digit verification code sent to your email address.
+        </p>
+
+        <div class="email-display">@(string.IsNullOrWhiteSpace(Email) ? "No email specified" : Email)</div>
+
+        @if (!string.IsNullOrWhiteSpace(message))
+        {
+            <div class="account-message">@message</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="account-error">@errorMessage</div>
+        }
+
+        <EditForm Model="@model" OnValidSubmit="HandleEmailVerification">
+            <DataAnnotationsValidator />
+
+            <label class="verify-label">SIX-DIGIT CODE</label>
+
+            <InputText @bind-Value="model.Code"
+                       class="code-input"
+                       placeholder="000000"
+                       maxlength="6"
+                       autocomplete="one-time-code" />
+
+            <ValidationMessage For="@(() => model.Code)" />
+
+            <button type="submit"
+                    class="account-button"
+                    disabled="@isProcessing">
+
+                @(isProcessing ? "VERIFYING..." : "VERIFY EMAIL →")
+
+            </button>
+        </EditForm>
+
+        <div class="resend-section">
+            <span>Didn't receive the code?</span>
+
+            <button type="button"
+                    class="resend-button"
+                    @onclick="ResendCode"
+                    disabled="@isResending">
+
+                @(isResending ? "SENDING..." : "RESEND CODE")
+
+            </button>
+        </div>
+
+        <div class="verify-footer">
+            CODE EXPIRY: 10 MINUTES · PETROFLOW SECURITY
+        </div>
+
+    </div>
+</div>
+
+@code {
+
+    [SupplyParameterFromQuery(Name = "email")]
+    public string? Email { get; set; }
+
+    private VerifyModel model = new();
+
+    private bool isProcessing;
+    private bool isResending;
+
+    private string message = string.Empty;
+    private string errorMessage = string.Empty;
+
+
+    // VERIFY EMAIL
+    private async Task HandleEmailVerification()
+    {
+        if (isProcessing)
+            return;
+
+        isProcessing = true;
+
+        message = string.Empty;
+        errorMessage = string.Empty;
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(Email))
+            {
+                errorMessage = "Email address is missing.";
+                return;
+            }
+
+            var result = await VerificationService.VerifyCodeAsync(
+                Email,
+                model.Code.Trim()
+            );
+
+            if (result.Success)
+            {
+                message = result.Message;
+
+                await Task.Delay(900);
+
+                Navigation.NavigateTo("/Login");
+            }
+            else
+            {
+                errorMessage = result.Message;
+            }
+        }
+        catch (Exception)
+        {
+            errorMessage = "Verification could not be completed. Please try again.";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+
+    // RESEND VERIFICATION CODE
+    private async Task ResendCode()
+    {
+        if (isResending)
+            return;
+
+        isResending = true;
+
+        message = string.Empty;
+        errorMessage = string.Empty;
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(Email))
+            {
+                errorMessage = "Email address is missing.";
+                return;
+            }
+
+            var user = await UserManager.FindByEmailAsync(Email);
+
+            if (user == null)
+            {
+                errorMessage = "No account was found for this email.";
+                return;
+            }
+
+            if (user.EmailConfirmed)
+            {
+                message = "This email is already verified.";
+                return;
+            }
+
+            var result = await VerificationService.SendCodeAsync(user);
+
+            if (result.Success)
+            {
+                message = result.Message;
+            }
+            else
+            {
+                errorMessage = result.Message;
+            }
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to resend the code. Please try again later.";
+        }
+        finally
+        {
+            isResending = false;
+        }
+    }
+
+
+    // VERIFICATION MODEL
+    private sealed class VerifyModel
+    {
+        [Required(ErrorMessage = "Please enter your verification code.")]
+        [RegularExpression(@"^\d{6}$",
+            ErrorMessage = "Code must contain exactly six digits.")]
+        public string Code { get; set; } = string.Empty;
+    }
+}

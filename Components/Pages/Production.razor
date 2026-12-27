@@ -1,0 +1,877 @@
+
+@page "/production"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+@using Petroflow.Data
+@using Petroflow.Models
+@using RefineryModel = Petroflow.Models.Refinery
+
+@inject ProductionBatchService ProductionService
+@inject RefineryService RefineryService
+
+<PageTitle>Production Management | Petroflow</PageTitle>
+
+<div class="management-page production-page">
+
+    <div class="management-header">
+        <div class="production-header-content">
+            <div>
+                <p class="production-eyebrow">PETROFLOW / OPERATIONS</p>
+                <h1>Production Management</h1>
+                <p>Monitor refinery input, finished product output and production records.</p>
+            </div>
+            <div class="production-header-side">
+                <span>PRODUCTION CONTROL</span>
+                <span class="production-header-line"></span>
+                <span>04 / OPERATIONS</span>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-danger mb-3">
+            @message
+        </div>
+    }
+
+    <!-- PRODUCTION TOTALS -->
+
+    <div class="production-summary-grid">
+
+        <div class="management-stat">
+            <div class="stat-label">TOTAL PRODUCTION BATCHES</div>
+            <div class="stat-value">@batches.Count</div>
+            <div class="production-stat-note">Registered batches</div>
+        </div>
+
+        <div class="management-stat">
+            <div class="stat-label">CONNECTED REFINERIES</div>
+            <div class="stat-value">@refineries.Count</div>
+            <div class="production-stat-note">Available refinery records</div>
+        </div>
+
+        <div class="management-stat">
+            <div class="stat-label">TOTAL CRUDE OIL INPUT</div>
+            <div class="stat-value">@batches.Sum(x => x.CrudeOilQuantity).ToString("N2")</div>
+            <div class="production-stat-note">Barrels processed</div>
+        </div>
+
+        <div class="management-stat">
+            <div class="stat-label">TOTAL PETROL OUTPUT</div>
+            <div class="stat-value">@batches.Sum(x => x.PetrolQuantity).ToString("N2")</div>
+            <div class="production-stat-note">Petrol produced</div>
+        </div>
+
+        <div class="management-stat">
+            <div class="stat-label">TOTAL DIESEL OUTPUT</div>
+            <div class="stat-value">@batches.Sum(x => x.DieselQuantity).ToString("N2")</div>
+            <div class="production-stat-note">Diesel produced</div>
+        </div>
+
+        <div class="management-stat">
+            <div class="stat-label">TOTAL JET FUEL OUTPUT</div>
+            <div class="stat-value">@batches.Sum(x => x.JetFuelQuantity).ToString("N2")</div>
+            <div class="production-stat-note">Jet fuel produced</div>
+        </div>
+
+        <div class="management-stat">
+            <div class="stat-label">TOTAL LPG OUTPUT</div>
+            <div class="stat-value">@batches.Sum(x => x.LPGQuantity).ToString("N2")</div>
+            <div class="production-stat-note">LPG produced</div>
+        </div>
+
+    </div>
+
+    <!-- PRODUCTION ENTRY -->
+
+    <div class="management-card production-entry-card">
+
+        <div class="production-section-heading">
+            <div>
+                <span class="production-section-number">01</span>
+                <h2>@(isEditing ? "Update Production Batch" : "Register Production Batch")</h2>
+                <p>Enter crude oil input and the quantity of each finished product produced.</p>
+            </div>
+
+            <div class="production-mode">
+                @(isEditing ? "EDIT MODE" : "NEW ENTRY")
+            </div>
+        </div>
+
+        <hr />
+
+        <div class="production-form-grid">
+
+            <div class="production-field">
+                <label>REFINERY</label>
+                <select class="form-select" @bind="refineryId">
+                    <option value="0">Select Refinery</option>
+
+                    @foreach (var refinery in refineries)
+                    {
+                        <option value="@refinery.RefineryId">
+                            @refinery.RefineryName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="production-field">
+                <label>CRUDE OIL INPUT (BARRELS)</label>
+                <input type="number"
+                       step="0.01"
+                       min="0"
+                       class="form-control"
+                       @bind="crudeOil" />
+            </div>
+
+            <div class="production-field">
+                <label>PETROL OUTPUT</label>
+                <input type="number"
+                       step="0.01"
+                       min="0"
+                       class="form-control"
+                       @bind="petrol" />
+            </div>
+
+            <div class="production-field">
+                <label>DIESEL OUTPUT</label>
+                <input type="number"
+                       step="0.01"
+                       min="0"
+                       class="form-control"
+                       @bind="diesel" />
+            </div>
+
+            <div class="production-field">
+                <label>JET FUEL OUTPUT</label>
+                <input type="number"
+                       step="0.01"
+                       min="0"
+                       class="form-control"
+                       @bind="jetFuel" />
+            </div>
+
+            <div class="production-field">
+                <label>LPG OUTPUT</label>
+                <input type="number"
+                       step="0.01"
+                       min="0"
+                       class="form-control"
+                       @bind="lpg" />
+            </div>
+
+            <div class="production-field">
+                <label>PRODUCTION DATE</label>
+                <input type="date"
+                       class="form-control"
+                       @bind="productionDate" />
+            </div>
+
+        </div>
+
+        <div class="production-total-preview">
+            <div>
+                <span>TOTAL FINISHED PRODUCT OUTPUT</span>
+                <small>Petrol + Diesel + Jet Fuel + LPG</small>
+            </div>
+            <strong>@TotalFinishedOutput.ToString("N2")</strong>
+        </div>
+
+        <div class="production-form-footer">
+
+            <div class="production-form-note">
+                Total product output must not exceed crude oil input in this simplified model.
+            </div>
+
+            <div class="d-flex gap-2 flex-wrap">
+
+                <button type="button"
+                        class="btn btn-primary"
+                        @onclick="SaveBatch"
+                        disabled="@isSaving">
+                    @(isSaving ? "Saving..." : isEditing ? "Update Production Batch" : "Save Production Batch")
+                </button>
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        @onclick="ClearForm"
+                        disabled="@isSaving">
+                    @(isEditing ? "Cancel Edit" : "Clear Fields")
+                </button>
+
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(formMessage))
+        {
+            <div class="alert @(formMessage.StartsWith("Error", StringComparison.OrdinalIgnoreCase) ? "alert-danger" : "alert-secondary") mt-3 mb-0">
+                @formMessage
+            </div>
+        }
+
+    </div>
+
+    <!-- REFINERY-WISE PRODUCTION SUMMARY -->
+
+    <div class="management-card production-refinery-summary-card">
+
+        <div class="production-section-heading">
+            <div>
+                <span class="production-section-number">02</span>
+                <h2>Production Output by Refinery</h2>
+                <p>Review the total crude oil processed and finished products produced by each refinery.</p>
+            </div>
+
+            <button type="button"
+                    class="btn btn-secondary"
+                    @onclick="LoadData"
+                    disabled="@isSaving">
+                Refresh Summary
+            </button>
+        </div>
+
+        @if (refineries.Count == 0)
+        {
+            <div class="empty-state">
+                <h3>No Refineries Available</h3>
+                <p>Register a refinery before entering production batches.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive production-table-wrapper">
+
+                <table class="table production-table refinery-output-table">
+
+                    <thead>
+                        <tr>
+                            <th>REFINERY</th>
+                            <th>BATCHES</th>
+                            <th>CRUDE OIL INPUT</th>
+                            <th>PETROL OUTPUT</th>
+                            <th>DIESEL OUTPUT</th>
+                            <th>JET FUEL OUTPUT</th>
+                            <th>LPG OUTPUT</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var summary in GetRefinerySummaries())
+                        {
+                            <tr>
+                                <td class="production-refinery">@summary.RefineryName</td>
+                                <td>@summary.BatchCount</td>
+                                <td>@summary.CrudeOil.ToString("N2")</td>
+                                <td>@summary.Petrol.ToString("N2")</td>
+                                <td>@summary.Diesel.ToString("N2")</td>
+                                <td>@summary.JetFuel.ToString("N2")</td>
+                                <td>@summary.LPG.ToString("N2")</td>
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+        }
+
+    </div>
+
+    <!-- PRODUCTION RECORDS -->
+
+    <div class="management-card production-records-card">
+
+        <div class="production-section-heading">
+            <div>
+                <span class="production-section-number">03</span>
+                <h2>Production Records</h2>
+                <p>Review and manage all registered production batches.</p>
+            </div>
+
+            <div class="production-record-count">
+                @batches.Count RECORDS
+            </div>
+        </div>
+
+        <div class="table-responsive production-table-wrapper">
+
+            @if (batches.Count == 0)
+            {
+                <div class="empty-state">
+                    <h3>No Production Records</h3>
+                    <p>No production batches have been registered yet.</p>
+                </div>
+            }
+            else
+            {
+                <table class="table production-table">
+
+                    <thead>
+                        <tr>
+                            <th>BATCH ID</th>
+                            <th>REFINERY</th>
+                            <th>CRUDE OIL INPUT</th>
+                            <th>PETROL</th>
+                            <th>DIESEL</th>
+                            <th>JET FUEL</th>
+                            <th>LPG</th>
+                            <th>PRODUCTION DATE</th>
+                            <th>ACTIONS</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var item in batches)
+                        {
+                            <tr @key="item.BatchId">
+
+                                <td class="production-id">#@item.BatchId</td>
+                                <td class="production-refinery">@item.RefineryName</td>
+                                <td>@item.CrudeOilQuantity.ToString("N2")</td>
+                                <td>@item.PetrolQuantity.ToString("N2")</td>
+                                <td>@item.DieselQuantity.ToString("N2")</td>
+                                <td>@item.JetFuelQuantity.ToString("N2")</td>
+                                <td>@item.LPGQuantity.ToString("N2")</td>
+                                <td>@item.ProductionDate.ToString("dd MMM yyyy")</td>
+
+                                <td>
+                                    <div class="production-actions">
+
+                                        <button type="button"
+                                                class="btn btn-sm btn-secondary"
+                                                @onclick="() => EditBatch(item)"
+                                                disabled="@isSaving">
+                                            Edit
+                                        </button>
+
+                                        <button type="button"
+                                                class="btn btn-sm btn-danger"
+                                                @onclick="() => DeleteBatch(item.BatchId)"
+                                                disabled="@isSaving">
+                                            Delete
+                                        </button>
+
+                                    </div>
+                                </td>
+
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+            }
+
+        </div>
+
+    </div>
+
+</div>
+
+<style>
+
+.production-page {
+    overflow-x: hidden;
+}
+
+.production-header-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.production-eyebrow {
+    margin-bottom: 9px !important;
+    color: #aeb9c1 !important;
+    font-size: 10px !important;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.production-header-side {
+    min-width: 160px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.production-header-line {
+    width: 100%;
+    height: 1px;
+    background: #737d85;
+}
+
+.production-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+}
+
+.production-summary-grid .management-stat {
+    min-width: 0;
+    min-height: 112px;
+}
+
+.production-summary-grid .stat-value {
+    overflow-wrap: anywhere;
+}
+
+.production-stat-note {
+    margin-top: 5px;
+    color: #89929a;
+    font-size: 11px;
+}
+
+.production-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.production-section-heading h2 {
+    margin: 5px 0;
+    color: #202428;
+    font-size: 20px;
+}
+
+.production-section-heading p {
+    margin: 0;
+    color: #7b858d;
+    font-size: 12px;
+}
+
+.production-section-number {
+    color: #89939b;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.production-mode,
+.production-record-count {
+    padding: 8px 11px;
+    color: #30363b;
+    background: #edf0f2;
+    border: 1px solid #d7dce1;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .8px;
+    white-space: nowrap;
+}
+
+.production-form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.production-field label {
+    display: block;
+    margin-bottom: 9px;
+    color: #454d54;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .7px;
+}
+
+.production-form-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 27px;
+    padding-top: 20px;
+    border-top: 1px solid #e1e5e8;
+}
+
+.production-form-note {
+    color: #89929a;
+    font-size: 11px;
+    max-width: 650px;
+}
+
+.production-total-preview {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-top: 20px;
+    padding: 15px 18px;
+    background: #f0f1f2;
+    border: 1px solid #d9dde2;
+}
+
+.production-total-preview span,
+.production-total-preview small {
+    display: block;
+}
+
+.production-total-preview span {
+    color: #41484f;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.production-total-preview small {
+    color: #89929a;
+    font-size: 10px;
+    margin-top: 4px;
+}
+
+.production-total-preview strong {
+    color: #202428;
+    font-size: 21px;
+}
+
+.production-table-wrapper {
+    margin-top: 23px;
+}
+
+.production-table {
+    min-width: 1050px;
+}
+
+.refinery-output-table {
+    min-width: 900px;
+}
+
+.production-table th,
+.production-table td {
+    white-space: nowrap;
+}
+
+.production-id {
+    font-weight: 800;
+    color: #202428 !important;
+}
+
+.production-refinery {
+    font-weight: 700;
+}
+
+.production-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.production-actions .btn {
+    min-height: 31px;
+    padding: 6px 11px;
+    font-size: 10px;
+}
+
+.production-page .btn-danger {
+    color: #fff;
+    background: #454b50;
+    border-color: #454b50;
+}
+
+.production-page .btn-danger:hover {
+    background: #252a2e;
+}
+
+.production-page .empty-state h3 {
+    color: #30363b;
+    font-size: 17px;
+}
+
+.production-page .empty-state p {
+    margin-bottom: 0;
+    font-size: 12px;
+}
+
+.production-refinery-summary-card {
+    margin-bottom: 22px;
+}
+
+@@media (max-width: 1100px) {
+    .production-summary-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@@media (max-width: 900px) {
+    .production-form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .production-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@@media (max-width: 600px) {
+    .production-form-grid,
+    .production-summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .production-header-content {
+        align-items: flex-start;
+    }
+
+    .production-header-side {
+        display: none;
+    }
+
+    .production-section-heading {
+        align-items: flex-start;
+    }
+
+    .production-form-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .production-total-preview strong {
+        font-size: 18px;
+    }
+}
+
+</style>
+
+@code {
+
+    private int refineryId;
+    private int editingBatchId;
+
+    private decimal crudeOil;
+    private decimal petrol;
+    private decimal diesel;
+    private decimal jetFuel;
+    private decimal lpg;
+
+    private DateTime productionDate = DateTime.Today;
+
+    private bool isEditing;
+    private bool isSaving;
+
+    private string message = "";
+    private string formMessage = "";
+
+    private List<RefineryModel> refineries = new();
+    private List<ProductionBatch> batches = new();
+
+    private decimal TotalFinishedOutput =>
+        petrol + diesel + jetFuel + lpg;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            refineries = await RefineryService.GetRefineries();
+            batches = await ProductionService.GetBatches();
+            message = "";
+        }
+        catch (Exception ex)
+        {
+            message = "Database error while loading production data: " + ex.Message;
+        }
+    }
+
+    private List<RefineryProductionSummary> GetRefinerySummaries()
+    {
+        return refineries.Select(refinery =>
+        {
+            List<ProductionBatch> refineryBatches = batches
+                .Where(batch => batch.RefineryId == refinery.RefineryId)
+                .ToList();
+
+            return new RefineryProductionSummary
+            {
+                RefineryId = refinery.RefineryId,
+                RefineryName = refinery.RefineryName,
+                BatchCount = refineryBatches.Count,
+
+                CrudeOil = refineryBatches.Sum(x => x.CrudeOilQuantity),
+                Petrol = refineryBatches.Sum(x => x.PetrolQuantity),
+                Diesel = refineryBatches.Sum(x => x.DieselQuantity),
+                JetFuel = refineryBatches.Sum(x => x.JetFuelQuantity),
+                LPG = refineryBatches.Sum(x => x.LPGQuantity)
+            };
+
+        }).ToList();
+    }
+
+    private async Task SaveBatch()
+    {
+        if (isSaving)
+            return;
+
+        formMessage = "";
+
+        if (refineryId <= 0 ||
+            !refineries.Any(x => x.RefineryId == refineryId))
+        {
+            formMessage = "Select a registered refinery.";
+            return;
+        }
+
+        if (crudeOil <= 0)
+        {
+            formMessage = "Enter a crude oil input greater than zero.";
+            return;
+        }
+
+        if (petrol < 0 || diesel < 0 || jetFuel < 0 || lpg < 0)
+        {
+            formMessage = "Product quantities cannot be negative.";
+            return;
+        }
+
+        if (TotalFinishedOutput <= 0)
+        {
+            formMessage = "Enter at least one finished product quantity.";
+            return;
+        }
+
+        if (TotalFinishedOutput > crudeOil)
+        {
+            formMessage = "Combined product output cannot exceed crude oil input in this simplified model.";
+            return;
+        }
+
+        if (productionDate.Date > DateTime.Today)
+        {
+            formMessage = "Production date cannot be in the future.";
+            return;
+        }
+
+        isSaving = true;
+
+        try
+        {
+            ProductionBatch batch = new()
+            {
+                BatchId = editingBatchId,
+                RefineryId = refineryId,
+                CrudeOilQuantity = crudeOil,
+                PetrolQuantity = petrol,
+                DieselQuantity = diesel,
+                JetFuelQuantity = jetFuel,
+                LPGQuantity = lpg,
+                ProductionDate = productionDate.Date
+            };
+
+            if (isEditing)
+            {
+                await ProductionService.UpdateBatch(batch);
+            }
+            else
+            {
+                await ProductionService.AddBatch(batch);
+            }
+
+            ClearForm();
+            await LoadData();
+
+            formMessage = isEditing
+                ? "Production batch updated successfully."
+                : "Production batch saved successfully.";
+
+        }
+        catch (Exception ex)
+        {
+            formMessage = "Error saving production batch: " + ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void EditBatch(ProductionBatch item)
+    {
+        editingBatchId = item.BatchId;
+        refineryId = item.RefineryId;
+
+        crudeOil = item.CrudeOilQuantity;
+        petrol = item.PetrolQuantity;
+        diesel = item.DieselQuantity;
+        jetFuel = item.JetFuelQuantity;
+        lpg = item.LPGQuantity;
+
+        productionDate = item.ProductionDate;
+        isEditing = true;
+
+        formMessage = "Editing batch #" + item.BatchId;
+    }
+
+    private async Task DeleteBatch(int id)
+    {
+        if (isSaving)
+            return;
+
+        isSaving = true;
+        formMessage = "";
+
+        try
+        {
+            await ProductionService.DeleteBatch(id);
+
+            if (editingBatchId == id)
+                ClearForm();
+
+            await LoadData();
+
+            formMessage = "Production batch deleted successfully.";
+        }
+        catch (Exception ex)
+        {
+            formMessage = "Error deleting production batch: " + ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void ClearForm()
+    {
+        refineryId = 0;
+        editingBatchId = 0;
+
+        crudeOil = 0;
+        petrol = 0;
+        diesel = 0;
+        jetFuel = 0;
+        lpg = 0;
+
+        productionDate = DateTime.Today;
+        isEditing = false;
+    }
+
+    private sealed class RefineryProductionSummary
+    {
+        public int RefineryId { get; set; }
+        public string RefineryName { get; set; } = "";
+        public int BatchCount { get; set; }
+
+        public decimal CrudeOil { get; set; }
+        public decimal Petrol { get; set; }
+        public decimal Diesel { get; set; }
+        public decimal JetFuel { get; set; }
+        public decimal LPG { get; set; }
+    }
+
+}

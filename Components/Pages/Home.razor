@@ -1,0 +1,484 @@
+﻿
+@page "/"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+
+@using Petroflow.Data
+@using Microsoft.JSInterop
+
+@inject DashboardService DashboardService
+@inject IJSRuntime JS
+
+<PageTitle>PETROFLOW | Industrial Intelligence</PageTitle>
+
+<div class="petro-dashboard">
+
+    <div class="dashboard-topline">
+        <div>
+            <div class="eyebrow">PETROFLOW / INDUSTRIAL INTELLIGENCE / OVERVIEW</div>
+            <h1>Operations <span>Command Centre</span></h1>
+            <p>Centralized petroleum supply-chain intelligence and operational analytics.</p>
+        </div>
+
+        <div class="dashboard-live">
+            <span class="live-dot"></span>
+            LIVE DATABASE MONITORING
+        </div>
+    </div>
+
+    @if (isLoading && snapshot == null)
+    {
+        <div class="dashboard-loading">
+            <div class="loading-orbit"></div>
+            <h2>INITIALIZING PETROFLOW</h2>
+            <p>Connecting to operational intelligence database...</p>
+        </div>
+    }
+    else if (snapshot != null)
+    {
+        <section class="command-banner">
+            <div class="banner-content">
+                <div class="banner-kicker">
+                    <span class="live-dot"></span>
+                    INDUSTRIAL CONTROL NETWORK
+                </div>
+
+                <h2>One network.<br /><span>Total operational visibility.</span></h2>
+
+                <p>
+                    Monitor procurement, refinery production, inventory,
+                    shipments and distribution from one intelligent workspace.
+                </p>
+
+                <div class="banner-tags">
+                    <span>SUPPLY CHAIN</span>
+                    <span>PRODUCTION</span>
+                    <span>LOGISTICS</span>
+                    <span>ANALYTICS</span>
+                </div>
+            </div>
+
+            <div class="banner-visual" aria-hidden="true">
+                <div class="radar-ring radar-ring-one"></div>
+                <div class="radar-ring radar-ring-two"></div>
+                <div class="radar-ring radar-ring-three"></div>
+                <div class="radar-sweep"></div>
+                <div class="radar-core">PF</div>
+                <div class="radar-caption">SYSTEM CORE / ONLINE</div>
+            </div>
+        </section>
+
+        <div class="section-heading">
+            <div>
+                <span class="section-kicker">NETWORK PERFORMANCE</span>
+                <h2>Operational Metrics</h2>
+            </div>
+            <span class="data-badge">SQL DATABASE CONNECTED</span>
+        </div>
+
+        <section class="kpi-grid">
+
+            <article class="kpi-card accent-cyan">
+                <div class="kpi-heading">
+                    <span>SUPPLIERS</span>
+                    <span class="kpi-symbol">♙</span>
+                </div>
+                <strong>@snapshot.TotalSuppliers.ToString("N0")</strong>
+                <small>Registered supply partners</small>
+                <div class="kpi-track"><span></span></div>
+            </article>
+
+            <article class="kpi-card accent-blue">
+                <div class="kpi-heading">
+                    <span>REFINERIES</span>
+                    <span class="kpi-symbol">⌂</span>
+                </div>
+                <strong>@snapshot.TotalRefineries.ToString("N0")</strong>
+                <small>Registered refinery facilities</small>
+                <div class="kpi-track"><span></span></div>
+            </article>
+
+            <article class="kpi-card accent-violet">
+                <div class="kpi-heading">
+                    <span>CUSTOMERS</span>
+                    <span class="kpi-symbol">♧</span>
+                </div>
+                <strong>@snapshot.TotalCustomers.ToString("N0")</strong>
+                <small>Customer network records</small>
+                <div class="kpi-track"><span></span></div>
+            </article>
+
+            <article class="kpi-card accent-teal">
+                <div class="kpi-heading">
+                    <span>TOTAL SHIPMENTS</span>
+                    <span class="kpi-symbol">⇢</span>
+                </div>
+                <strong>@snapshot.TotalShipments.ToString("N0")</strong>
+                <small>Recorded shipment operations</small>
+                <div class="kpi-track"><span></span></div>
+            </article>
+
+            <article class="kpi-card accent-orange">
+                <div class="kpi-heading">
+                    <span>PROCUREMENT ORDERS</span>
+                    <span class="kpi-symbol">▤</span>
+                </div>
+                <strong>@snapshot.TotalProcurement.ToString("N0")</strong>
+                <small>Procurement records</small>
+                <div class="kpi-track"><span></span></div>
+            </article>
+
+            <article class="kpi-card accent-pink">
+                <div class="kpi-heading">
+                    <span>ACTIVE SHIPMENTS</span>
+                    <span class="kpi-symbol">◉</span>
+                </div>
+                <strong>@snapshot.ActiveShipments.ToString("N0")</strong>
+                <small>Not marked as delivered or completed</small>
+                <div class="kpi-track"><span></span></div>
+            </article>
+
+            <article class="kpi-card accent-green">
+                <div class="kpi-heading">
+                    <span>INVENTORY QUANTITY</span>
+                    <span class="kpi-symbol">▥</span>
+                </div>
+                <strong>@snapshot.TotalInventory.ToString("N0")</strong>
+                <small>Combined recorded inventory</small>
+                <div class="kpi-track"><span></span></div>
+            </article>
+
+            <article class="kpi-card accent-cyan">
+                <div class="kpi-heading">
+                    <span>TOTAL PRODUCTION</span>
+                    <span class="kpi-symbol">⚙</span>
+                </div>
+                <strong>@snapshot.TotalProduction.ToString("N0")</strong>
+                <small>Combined recorded product output</small>
+                <div class="kpi-track"><span></span></div>
+            </article>
+
+        </section>
+
+        <div class="section-heading analytics-heading">
+            <div>
+                <span class="section-kicker">PERFORMANCE VISUALIZATION</span>
+                <h2>Live Analytics</h2>
+            </div>
+
+            <div class="refresh-indicator">
+                <span class="live-dot"></span>
+                AUTO REFRESH · 30 SECONDS
+            </div>
+        </div>
+
+        <section class="analytics-grid">
+
+            <article class="analytics-panel production-panel">
+                <div class="analytics-panel-header">
+                    <div>
+                        <span class="chart-kicker">REFINERY OUTPUT</span>
+                        <h3>Production Intelligence</h3>
+                        <p>Monthly production by petroleum product</p>
+                    </div>
+                    <span class="chart-icon">⌁</span>
+                </div>
+
+                <div class="chart-area">
+                    <canvas id="productionChart"></canvas>
+                </div>
+                <div class="chart-footnote">
+                    <span class="legend-dot petrol"></span> Petrol
+                    <span class="legend-dot diesel"></span> Diesel
+                    <span class="legend-dot jetfuel"></span> Jet fuel
+                    <span class="legend-dot lpg"></span> LPG
+                </div>
+            </article>
+
+            <article class="analytics-panel shipment-panel">
+                <div class="analytics-panel-header">
+                    <div>
+                        <span class="chart-kicker">LOGISTICS NETWORK</span>
+                        <h3>Shipment Distribution</h3>
+                        <p>Current recorded delivery statuses</p>
+                    </div>
+                    <span class="chart-icon">⇄</span>
+                </div>
+
+                <div class="chart-area doughnut-area">
+                    <canvas id="shipmentChart"></canvas>
+                </div>
+            </article>
+
+            <article class="analytics-panel inventory-panel">
+                <div class="analytics-panel-header">
+                    <div>
+                        <span class="chart-kicker">STOCK INTELLIGENCE</span>
+                        <h3>Inventory Overview</h3>
+                        <p>Recorded stock by product category</p>
+                    </div>
+                    <span class="chart-icon">▥</span>
+                </div>
+
+                <div class="chart-area">
+                    <canvas id="inventoryChart"></canvas>
+                </div>
+            </article>
+
+            <article class="analytics-panel operations-panel">
+                <div class="analytics-panel-header">
+                    <div>
+                        <span class="chart-kicker">SYSTEM MONITOR</span>
+                        <h3>Operational Snapshot</h3>
+                        <p>Live database record summary</p>
+                    </div>
+                    <span class="chart-icon">◈</span>
+                </div>
+
+                <div class="operation-list">
+                    <div class="operation-row">
+                        <div class="operation-symbol cyan-symbol">♙</div>
+                        <div class="operation-info">
+                            <strong>Supplier Network</strong>
+                            <small>Registered partners</small>
+                        </div>
+                        <b>@snapshot.TotalSuppliers</b>
+                    </div>
+
+                    <div class="operation-row">
+                        <div class="operation-symbol blue-symbol">⌂</div>
+                        <div class="operation-info">
+                            <strong>Refinery Facilities</strong>
+                            <small>Registered facilities</small>
+                        </div>
+                        <b>@snapshot.TotalRefineries</b>
+                    </div>
+
+                    <div class="operation-row">
+                        <div class="operation-symbol violet-symbol">⇢</div>
+                        <div class="operation-info">
+                            <strong>Active Shipments</strong>
+                            <small>Ongoing shipment records</small>
+                        </div>
+                        <b>@snapshot.ActiveShipments</b>
+                    </div>
+
+                    <div class="operation-row">
+                        <div class="operation-symbol green-symbol">⚙</div>
+                        <div class="operation-info">
+                            <strong>Production Output</strong>
+                            <small>Recorded total quantity</small>
+                        </div>
+                        <b>@snapshot.TotalProduction.ToString("N0")</b>
+                    </div>
+
+                    <div class="operation-row">
+                        <div class="operation-symbol orange-symbol">▥</div>
+                        <div class="operation-info">
+                            <strong>Inventory Quantity</strong>
+                            <small>Recorded stock quantity</small>
+                        </div>
+                        <b>@snapshot.TotalInventory.ToString("N0")</b>
+                    </div>
+                </div>
+            </article>
+
+        </section>
+
+        <footer class="dashboard-footer">
+            <div>
+                <span class="live-dot"></span>
+                PETROFLOW INDUSTRIAL INTELLIGENCE
+            </div>
+
+            <div>
+                LAST DATABASE UPDATE:
+                @snapshot.LastUpdated.ToString("dd MMM yyyy · HH:mm:ss")
+            </div>
+        </footer>
+    }
+    else
+    {
+        <div class="dashboard-error">
+            <h2>Dashboard data unavailable</h2>
+            <p>@errorMessage</p>
+            <button class="retry-button" @onclick="LoadDashboard">
+                RETRY DATABASE CONNECTION
+            </button>
+        </div>
+    }
+
+</div>
+
+@code {
+    private DashboardSnapshot? snapshot;
+    private IJSObjectReference? chartModule;
+    private PeriodicTimer? refreshTimer;
+    private CancellationTokenSource? refreshCancellation;
+
+    private bool isLoading = true;
+    private bool chartsInitialized;
+    private string errorMessage = "Unable to load dashboard data.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboard();
+
+        refreshCancellation = new CancellationTokenSource();
+        refreshTimer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+
+        _ = RefreshDashboardPeriodically(refreshCancellation.Token);
+    }
+
+    private async Task LoadDashboard()
+    {
+        try
+        {
+            isLoading = true;
+
+            snapshot = await DashboardService.GetDashboardAsync();
+
+            errorMessage = "";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Database connection error: " + ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                chartModule = await JS.InvokeAsync<IJSObjectReference>(
+                    "import", "./js/dashboardCharts.js");
+
+                if (snapshot != null)
+                {
+                    await InitializeCharts();
+                }
+            }
+            catch (Exception)
+            {
+                chartsInitialized = false;
+            }
+        }
+        else if (snapshot != null && chartModule != null && !chartsInitialized)
+        {
+            await InitializeCharts();
+        }
+    }
+
+    private async Task InitializeCharts()
+    {
+        if (chartModule == null || snapshot == null)
+            return;
+
+        try
+        {
+            await chartModule.InvokeVoidAsync("initCharts", GetChartData());
+            chartsInitialized = true;
+        }
+        catch (Exception)
+        {
+            chartsInitialized = false;
+        }
+    }
+
+    private async Task RefreshDashboardPeriodically(CancellationToken token)
+    {
+        try
+        {
+            while (refreshTimer != null && await refreshTimer.WaitForNextTickAsync(token))
+            {
+                await InvokeAsync(async () =>
+                {
+                    await LoadDashboard();
+
+                    if (snapshot != null && chartModule != null)
+                    {
+                        try
+                        {
+                            if (!chartsInitialized)
+                            {
+                                await InitializeCharts();
+                            }
+                            else
+                            {
+                                await chartModule.InvokeVoidAsync(
+                                    "updateCharts", GetChartData());
+                            }
+                        }
+                        catch (Exception)
+                        {
+                            chartsInitialized = false;
+                        }
+                    }
+
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected when the component is disposed.
+        }
+        catch (Exception)
+        {
+            // A temporary refresh failure does not stop the application.
+        }
+    }
+
+    private object GetChartData()
+    {
+        return new
+        {
+            productionLabels = snapshot!.ProductionLabels,
+            petrolSeries = snapshot.PetrolSeries,
+            dieselSeries = snapshot.DieselSeries,
+            jetFuelSeries = snapshot.JetFuelSeries,
+            lpgSeries = snapshot.LPGSeries,
+
+            shipmentLabels = snapshot.ShipmentLabels,
+            shipmentValues = snapshot.ShipmentValues,
+
+            inventoryLabels = snapshot.InventoryLabels,
+            inventoryValues = snapshot.InventoryValues
+        };
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (refreshCancellation != null)
+        {
+            await refreshCancellation.CancelAsync();
+            refreshCancellation.Dispose();
+        }
+
+        refreshTimer?.Dispose();
+
+        if (chartModule != null)
+        {
+            try
+            {
+                await chartModule.InvokeVoidAsync("disposeCharts");
+                await chartModule.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Browser connection has already closed.
+            }
+            catch (JSException)
+            {
+                // JavaScript module is no longer available.
+            }
+        }
+    }
+}

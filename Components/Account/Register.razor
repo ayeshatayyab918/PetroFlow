@@ -1,0 +1,248 @@
+@page "/Account/Register"
+@inject Petroflow.Services.EmailVerificationService VerificationService
+@attribute [AllowAnonymous]
+@rendermode InteractiveServer
+
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@using Petroflow.Models
+@using Petroflow.Services
+
+@inject UserManager<ApplicationUser> UserManager
+@inject NavigationManager Navigation
+
+<PageTitle>Register | PETROFLOW</PageTitle>
+
+<div class="account-page">
+    <div class="account-background">
+        <div class="account-orb orb-one"></div>  
+        <div class="account-orb orb-two"></div>
+        <div class="account-grid"></div>
+    </div>
+
+    <div class="register-layout">
+
+        <div class="register-brand">
+            <div class="brand-symbol">P</div>
+            <div class="brand-name">PETROFLOW</div>
+            <div class="brand-caption">PETROLEUM SUPPLY CHAIN INTELLIGENCE</div>
+
+            <div class="brand-message">
+                <span class="eyebrow">SECURE ACCESS PORTAL</span>
+                <h1>One platform.<br />Complete control.</h1>
+                <p>
+                    Create your account to access the Petroflow
+                    industrial intelligence platform.
+                </p>
+            </div>
+
+            <div class="brand-footer">
+                <span class="live-dot"></span>
+                SECURE REGISTRATION SYSTEM
+            </div>
+        </div>
+
+        <div class="register-panel">
+            <div class="panel-top">
+                <span class="panel-label">NEW USER REGISTRATION</span>
+                <span class="secure-label">● ENCRYPTED</span>
+            </div>
+
+            <h2>Create your account</h2>
+            <p class="panel-description">
+                Enter your details to get started.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(message))
+            {
+                <div class="account-message">@message</div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(errorMessage))
+            {
+                <div class="account-error">@errorMessage</div>
+            }
+
+            @if (!accountCreated)
+            {
+                <EditForm Model="@model" OnValidSubmit="RegisterUser">
+                    <DataAnnotationsValidator />
+
+                    <div class="form-field">
+                        <label>FULL NAME</label>
+                        <InputText @bind-Value="model.DisplayName"
+                                   class="account-input"
+                                   placeholder="Enter your full name" />
+                        <ValidationMessage For="@(() => model.DisplayName)" />
+                    </div>
+
+                    <div class="form-field">
+                        <label>EMAIL ADDRESS</label>
+                        <InputText @bind-Value="model.Email"
+                                   class="account-input"
+                                   placeholder="name@example.com"
+                                   type="email" />
+                        <ValidationMessage For="@(() => model.Email)" />
+                    </div>
+
+                    <div class="form-field">
+                        <label>PASSWORD</label>
+                        <InputText @bind-Value="model.Password"
+                                   class="account-input"
+                                   placeholder="Create a strong password"
+                                   type="password" />
+                        <ValidationMessage For="@(() => model.Password)" />
+                    </div>
+
+                    <div class="form-field">
+                        <label>CONFIRM PASSWORD</label>
+                        <InputText @bind-Value="model.ConfirmPassword"
+                                   class="account-input"
+                                   placeholder="Enter password again"
+                                   type="password" />
+                        <ValidationMessage For="@(() => model.ConfirmPassword)" />
+                    </div>
+
+                    <div class="password-hint">
+                        Use at least 8 characters, including uppercase,
+                        lowercase, a number and a special character.
+                    </div>
+
+                    <button type="submit" class="account-button"
+                            disabled="@isProcessing">
+                        @if (isProcessing)
+                        {
+                            <span>CREATING ACCOUNT...</span>
+                        }
+                        else
+                        {
+                            <span>CREATE PETROFLOW ACCOUNT</span>
+                            <span class="button-arrow">→</span>
+                        }
+                    </button>
+                </EditForm>
+            }
+            else
+            {
+                <div class="success-panel">
+                    <div class="success-icon">✓</div>
+                    <h3>Account created</h3>
+                    <p>
+                        Your account has been created.
+                        Continue to email verification to activate it.
+                    </p>
+
+                    <button class="account-button"
+                            @onclick="GoToVerification">
+                        CONTINUE TO VERIFICATION →
+                    </button>
+                </div>
+            }
+
+            <div class="account-bottom">
+                Already registered?
+                <a href="/Login">Sign in</a>
+            </div>
+
+            <div class="account-legal">
+                PETROFLOW INDUSTRIAL INTELLIGENCE · SECURE ACCESS
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RegisterModel model = new();
+
+    private bool isProcessing;
+    private bool accountCreated;
+
+    private string message = string.Empty;
+    private string errorMessage = string.Empty;
+
+    private async Task RegisterUser()
+    {
+        if (isProcessing)
+            return;
+
+        isProcessing = true;
+        message = string.Empty;
+        errorMessage = string.Empty;
+
+        try
+        {
+            var user = new ApplicationUser
+            {
+                UserName = model.Email.Trim(),
+                Email = model.Email.Trim(),
+                DisplayName = model.DisplayName.Trim(),
+                EmailConfirmed = false
+            };
+
+            var result = await UserManager.CreateAsync(
+                user,
+                model.Password);
+
+            if (!result.Succeeded)
+            {
+                errorMessage = string.Join(
+                    " ",
+                    result.Errors.Select(error => error.Description));
+
+                return;
+            }
+
+            accountCreated = true;
+
+            try
+            {
+                await VerificationService.SendCodeAsync(user);
+
+                message = "Verification code sent to your email.";
+            }
+            catch
+            {
+                message =
+                    "Your account was created, but the email could not be sent. " +
+                    "Continue to the verification page and try resending the code.";
+            }
+        }
+        catch
+        {
+            errorMessage =
+                "Something went wrong while creating your account. Please try again.";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private void GoToVerification()
+    {
+        var email = Uri.EscapeDataString(model.Email.Trim());
+
+        Navigation.NavigateTo(
+            $"/Account/VerifyEmail?email={email}");
+    }
+
+    private sealed class RegisterModel
+    {
+        [Required(ErrorMessage = "Please enter your full name.")]
+        [StringLength(100, MinimumLength = 2)]
+        public string DisplayName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Please enter your email.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Please create a password.")]
+        [MinLength(8, ErrorMessage = "Password must contain at least 8 characters.")]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Please confirm your password.")]
+        [Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+}

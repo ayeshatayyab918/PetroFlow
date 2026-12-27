@@ -1,0 +1,525 @@
+@page "/reports"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+
+@using Petroflow.Data
+@using Microsoft.JSInterop
+
+@inject ReportsService ReportsService
+@inject IJSRuntime JS
+
+<PageTitle>Reports & Analytics | Petroflow</PageTitle>
+
+<div class="management-page reports-page">
+
+    <header class="reports-header">
+        <div>
+            <span class="reports-eyebrow">PETROFLOW / BUSINESS INTELLIGENCE</span>
+            <h1>Reports & Analytics</h1>
+            <p>Review supply-chain performance and export database reports.</p>
+        </div>
+        <div class="reports-header-reference">
+            <span>ANALYTICS DIVISION</span>
+            <strong>RA / 07</strong>
+        </div>
+    </header>
+
+    <section class="reports-filter-panel">
+        <div class="reports-section-heading">
+            <div>
+                <span class="reports-eyebrow">REPORT CONFIGURATION</span>
+                <h2>Reporting Period</h2>
+                <p>Select a date range to generate your business report.</p>
+            </div>
+            <span class="reports-section-number">01</span>
+        </div>
+
+        <div class="reports-filter-grid">
+            <div class="reports-field">
+                <label>START DATE</label>
+                <input type="date" @bind="startDate" @bind:format="yyyy-MM-dd" />
+            </div>
+            <div class="reports-field">
+                <label>END DATE</label>
+                <input type="date" @bind="endDate" @bind:format="yyyy-MM-dd" />
+            </div>
+            <div class="reports-generate-area">
+                <button class="reports-generate-button"
+                        @onclick="LoadReport"
+                        disabled="@isLoading">
+                    @(isLoading ? "Generating..." : "Generate Report")
+                </button>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="reports-error">
+                <strong>REPORT NOTICE</strong>
+                <span>@errorMessage</span>
+            </div>
+        }
+    </section>
+
+    @if (report is not null)
+    {
+        <div class="reports-result-heading">
+            <div>
+                <span class="reports-eyebrow">GENERATED REPORT</span>
+                <h2>Performance Overview</h2>
+                <p>
+                    PERIOD:
+                    @report.StartDate.ToString("dd MMM yyyy")
+                    — @report.EndDate.ToString("dd MMM yyyy")
+                </p>
+            </div>
+            <button class="reports-export-main" @onclick="ExportSummary">
+                Export Summary CSV
+            </button>
+        </div>
+
+        <section class="reports-kpi-grid">
+            <div class="reports-kpi">
+                <span>PROCUREMENT ORDERS</span>
+                <strong>@report.Procurement.Count</strong>
+                <small>Orders in selected period</small>
+                <div class="reports-kpi-line"></div>
+            </div>
+            <div class="reports-kpi">
+                <span>PROCUREMENT VALUE</span>
+                <strong>@report.TotalProcurementCost.ToString("N2")</strong>
+                <small>Recorded procurement value</small>
+                <div class="reports-kpi-line"></div>
+            </div>
+            <div class="reports-kpi">
+                <span>PRODUCTION OUTPUT</span>
+                <strong>@report.TotalProduced.ToString("N2")</strong>
+                <small>Combined recorded fuel output</small>
+                <div class="reports-kpi-line"></div>
+            </div>
+            <div class="reports-kpi">
+                <span>TOTAL SHIPMENTS</span>
+                <strong>@report.TotalShipments</strong>
+                <small>Shipment records in period</small>
+                <div class="reports-kpi-line"></div>
+            </div>
+        </section>
+
+        <section class="reports-data-section">
+            <div class="reports-data-heading">
+                <div>
+                    <span class="reports-eyebrow">01 / SUPPLY OPERATIONS</span>
+                    <h2>Procurement Analysis</h2>
+                    <p>Purchase orders, quantities and recorded costs.</p>
+                </div>
+                <button class="reports-export-button" @onclick="ExportProcurement">
+                    Export CSV
+                </button>
+            </div>
+
+            <div class="reports-table-wrap">
+                <table class="reports-table">
+                    <thead>
+                        <tr>
+                            <th>ORDER ID</th>
+                            <th>PRODUCT</th>
+                            <th>QUANTITY</th>
+                            <th>UNIT PRICE</th>
+                            <th>TOTAL VALUE</th>
+                            <th>ORDER DATE</th>
+                            <th>STATUS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in report.Procurement)
+                        {
+                            <tr>
+                                <td>#@item.ProcurementId</td>
+                                <td class="reports-strong-cell">@item.ProductName</td>
+                                <td>@item.Quantity.ToString("N2")</td>
+                                <td>@item.PricePerUnit.ToString("N2")</td>
+                                <td class="reports-strong-cell">@item.TotalCost.ToString("N2")</td>
+                                <td>@item.OrderDate.ToString("dd MMM yyyy")</td>
+                                <td><span class="reports-status">@item.Status</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (report.Procurement.Count == 0)
+                {
+                    <div class="reports-empty">No procurement records for this period.</div>
+                }
+            </div>
+        </section>
+
+        <section class="reports-data-section">
+            <div class="reports-data-heading">
+                <div>
+                    <span class="reports-eyebrow">02 / REFINERY OPERATIONS</span>
+                    <h2>Production Analysis</h2>
+                    <p>Recorded fuel production by batch.</p>
+                </div>
+                <button class="reports-export-button" @onclick="ExportProduction">
+                    Export CSV
+                </button>
+            </div>
+
+            <div class="reports-table-wrap">
+                <table class="reports-table">
+                    <thead>
+                        <tr>
+                            <th>BATCH ID</th>
+                            <th>PETROL</th>
+                            <th>DIESEL</th>
+                            <th>JET FUEL</th>
+                            <th>LPG</th>
+                            <th>TOTAL OUTPUT</th>
+                            <th>DATE</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in report.Production)
+                        {
+                            <tr>
+                                <td>#@item.BatchId</td>
+                                <td>@item.Petrol.ToString("N2")</td>
+                                <td>@item.Diesel.ToString("N2")</td>
+                                <td>@item.JetFuel.ToString("N2")</td>
+                                <td>@item.LPG.ToString("N2")</td>
+                                <td class="reports-strong-cell">
+                                    @((item.Petrol + item.Diesel + item.JetFuel + item.LPG).ToString("N2"))
+                                </td>
+                                <td>@item.ProductionDate.ToString("dd MMM yyyy")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (report.Production.Count == 0)
+                {
+                    <div class="reports-empty">No production records for this period.</div>
+                }
+            </div>
+        </section>
+
+        <section class="reports-data-section">
+            <div class="reports-data-heading">
+                <div>
+                    <span class="reports-eyebrow">03 / LOGISTICS OPERATIONS</span>
+                    <h2>Shipment Analysis</h2>
+                    <p>Transportation routes and delivery schedules.</p>
+                </div>
+                <button class="reports-export-button" @onclick="ExportShipments">
+                    Export CSV
+                </button>
+            </div>
+
+            <div class="reports-table-wrap">
+                <table class="reports-table">
+                    <thead>
+                        <tr>
+                            <th>SHIPMENT ID</th>
+                            <th>TRANSPORT</th>
+                            <th>ORIGIN</th>
+                            <th>DESTINATION</th>
+                            <th>DISPATCH DATE</th>
+                            <th>EXPECTED DELIVERY</th>
+                            <th>STATUS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in report.Shipments)
+                        {
+                            <tr>
+                                <td>#@item.ShipmentId</td>
+                                <td>@item.TransportType</td>
+                                <td>@item.Origin</td>
+                                <td>@item.Destination</td>
+                                <td>@item.DispatchDate.ToString("dd MMM yyyy")</td>
+                                <td>@item.ExpectedDeliveryDate.ToString("dd MMM yyyy")</td>
+                                <td><span class="reports-status">@item.Status</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (report.Shipments.Count == 0)
+                {
+                    <div class="reports-empty">No shipment records for this period.</div>
+                }
+            </div>
+        </section>
+
+        <div class="reports-bottom-note">
+            <span>PETROFLOW BUSINESS INTELLIGENCE</span>
+            <span>REPORT GENERATED FROM DATABASE RECORDS</span>
+        </div>
+    }
+
+</div>
+
+<style>
+.reports-page { color:#242930; }
+.reports-header { background:#17191d; color:#fff; padding:30px 34px; display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; border:1px solid #30343a; margin-bottom:17px; }
+.reports-eyebrow { display:block; color:#9299a2; font-size:10px; font-weight:800; letter-spacing:1.7px; margin-bottom:9px; }
+.reports-header h1 { font-size:29px; font-weight:700; letter-spacing:-1px; margin:0 0 7px; }
+.reports-header p { color:#aeb4bc; font-size:13px; margin:0; }
+.reports-header-reference { border-left:1px solid #555b63; padding:5px 0 5px 20px; }
+.reports-header-reference span,.reports-header-reference strong { display:block; }
+.reports-header-reference span { color:#9da4ad; font-size:9px; letter-spacing:1.2px; }
+.reports-header-reference strong { font-size:22px; margin-top:5px; }
+.reports-filter-panel { background:#fff; border:1px solid #dfe2e6; padding:25px; margin-bottom:22px; }
+.reports-section-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:15px; border-bottom:1px solid #e7e9ec; padding-bottom:18px; margin-bottom:20px; }
+.reports-section-heading h2,.reports-result-heading h2,.reports-data-heading h2 { font-size:20px; font-weight:700; margin:0 0 5px; }
+.reports-section-heading p,.reports-result-heading p,.reports-data-heading p { color:#858c95; font-size:12px; margin:0; }
+.reports-section-number { color:#d5d9de; font-size:27px; font-weight:700; }
+.reports-filter-grid { display:grid; grid-template-columns:1fr 1fr auto; gap:15px; align-items:end; }
+.reports-field label { display:block; color:#626b75; font-size:10px; font-weight:800; letter-spacing:1px; margin-bottom:8px; }
+.reports-field input { width:100%; min-height:43px; border:1px solid #d9dde2; background:#fafafa; padding:10px 12px; color:#30363d; font-size:12px; border-radius:0; }
+.reports-generate-button,.reports-export-main,.reports-export-button { border:1px solid #252a30; background:#202329; color:#fff; padding:12px 17px; font-size:11px; font-weight:700; cursor:pointer; }
+.reports-generate-button { min-height:43px; white-space:nowrap; }
+.reports-generate-button:hover,.reports-export-main:hover,.reports-export-button:hover { background:#3b424b; }
+.reports-generate-button:disabled { opacity:.6; cursor:wait; }
+.reports-error { display:flex; gap:12px; flex-wrap:wrap; margin-top:15px; padding:12px 14px; background:#f6f1f1; border:1px solid #e5dada; color:#744c4c; font-size:12px; }
+.reports-error strong { font-size:10px; letter-spacing:1px; }
+.reports-result-heading { display:flex; justify-content:space-between; align-items:flex-end; gap:15px; flex-wrap:wrap; margin-bottom:15px; }
+.reports-result-heading .reports-eyebrow { color:#858c95; }
+.reports-result-heading p { margin-top:7px; }
+.reports-export-main { padding:11px 16px; }
+.reports-kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:11px; margin-bottom:19px; }
+.reports-kpi { background:#fff; border:1px solid #dfe2e6; padding:19px; min-width:0; }
+.reports-kpi span { display:block; color:#77808a; font-size:9px; font-weight:800; letter-spacing:1px; }
+.reports-kpi strong { display:block; color:#252a30; font-size:25px; margin:10px 0 4px; overflow-wrap:anywhere; }
+.reports-kpi small { color:#9299a2; font-size:10px; }
+.reports-kpi-line { width:35px; height:2px; background:#9ba5af; margin-top:16px; }
+.reports-data-section { background:#fff; border:1px solid #dfe2e6; padding:24px; margin-bottom:17px; }
+.reports-data-heading { display:flex; justify-content:space-between; align-items:center; gap:15px; border-bottom:1px solid #e7e9ec; padding-bottom:18px; margin-bottom:18px; }
+.reports-data-heading .reports-eyebrow { color:#858c95; }
+.reports-export-button { padding:9px 13px; white-space:nowrap; }
+.reports-table-wrap { overflow-x:auto; }
+.reports-table { width:100%; min-width:780px; border-collapse:collapse; }
+.reports-table th { background:#f0f1f2; color:#69717b; font-size:9px; letter-spacing:.8px; text-align:left; padding:13px 10px; border-bottom:1px solid #dfe2e6; white-space:nowrap; }
+.reports-table td { padding:13px 10px; color:#5e6670; font-size:11px; border-bottom:1px solid #eceef0; white-space:nowrap; }
+.reports-strong-cell { color:#30363d !important; font-weight:700; }
+.reports-status { display:inline-block; padding:6px 8px; background:#eef0f2; color:#535e69; font-size:9px; font-weight:800; }
+.reports-empty { text-align:center; color:#9299a2; font-size:12px; padding:28px 12px; }
+.reports-bottom-note { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:14px 2px; color:#9299a2; font-size:9px; letter-spacing:1px; }
+@@media(max-width:900px) { .reports-kpi-grid { grid-template-columns:repeat(2,1fr); } }
+@@media(max-width:650px) { .reports-header { padding:23px 19px; } .reports-header h1 { font-size:24px; } .reports-filter-panel,.reports-data-section { padding:18px; } .reports-filter-grid { grid-template-columns:1fr; } .reports-kpi-grid { grid-template-columns:1fr 1fr; } .reports-result-heading { align-items:flex-start; } }
+</style>
+
+@code {
+    private DateTime startDate = DateTime.Today.AddMonths(-1);
+    private DateTime endDate = DateTime.Today;
+
+    private ReportsSnapshot? report;
+    private IJSObjectReference? exportModule;
+
+    private bool isLoading;
+    private string errorMessage = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadReport();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            exportModule = await JS.InvokeAsync<IJSObjectReference>(
+                "import",
+                "./js/reportExport.js"
+            );
+        }
+        catch (JSDisconnectedException)
+        {
+            errorMessage = "Browser connection was interrupted.";
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (JSException ex)
+        {
+            errorMessage = "Export module could not load: " + ex.Message;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task LoadReport()
+    {
+        if (startDate.Date > endDate.Date)
+        {
+            errorMessage = "Start date cannot be after end date.";
+            return;
+        }
+
+        try
+        {
+            isLoading = true;
+            errorMessage = "";
+
+            report = await ReportsService.GetReportsAsync(
+                startDate,
+                endDate
+            );
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ExportSummary()
+    {
+        if (report is null)
+            return;
+
+        var rows = new[]
+        {
+            new[] { "Metric", "Value" },
+            new[] { "Procurement Orders", report.Procurement.Count.ToString() },
+            new[] { "Procurement Value", report.TotalProcurementCost.ToString("N2") },
+            new[] { "Production Output", report.TotalProduced.ToString("N2") },
+            new[] { "Shipments", report.TotalShipments.ToString() }
+        };
+
+        await ExportCsv("Petroflow_Summary.csv", rows);
+    }
+
+    private async Task ExportProcurement()
+    {
+        if (report is null)
+            return;
+
+        var rows = new List<string[]>
+        {
+            new[]
+            {
+                "Order ID", "Product", "Quantity",
+                "Unit Price", "Total Value", "Order Date", "Status"
+            }
+        };
+
+        rows.AddRange(report.Procurement.Select(x => new[]
+        {
+            x.ProcurementId.ToString(),
+            x.ProductName,
+            x.Quantity.ToString("N2"),
+            x.PricePerUnit.ToString("N2"),
+            x.TotalCost.ToString("N2"),
+            x.OrderDate.ToString("yyyy-MM-dd"),
+            x.Status
+        }));
+
+        await ExportCsv("Petroflow_Procurement.csv", rows.ToArray());
+    }
+
+    private async Task ExportProduction()
+    {
+        if (report is null)
+            return;
+
+        var rows = new List<string[]>
+        {
+            new[]
+            {
+                "Batch ID", "Petrol", "Diesel",
+                "Jet Fuel", "LPG", "Total Output", "Date"
+            }
+        };
+
+        rows.AddRange(report.Production.Select(x => new[]
+        {
+            x.BatchId.ToString(),
+            x.Petrol.ToString("N2"),
+            x.Diesel.ToString("N2"),
+            x.JetFuel.ToString("N2"),
+            x.LPG.ToString("N2"),
+            (x.Petrol + x.Diesel + x.JetFuel + x.LPG).ToString("N2"),
+            x.ProductionDate.ToString("yyyy-MM-dd")
+        }));
+
+        await ExportCsv("Petroflow_Production.csv", rows.ToArray());
+    }
+
+    private async Task ExportShipments()
+    {
+        if (report is null)
+            return;
+
+        var rows = new List<string[]>
+        {
+            new[]
+            {
+                "Shipment ID", "Transport", "Origin",
+                "Destination", "Dispatch Date",
+                "Expected Delivery", "Status"
+            }
+        };
+
+        rows.AddRange(report.Shipments.Select(x => new[]
+        {
+            x.ShipmentId.ToString(),
+            x.TransportType,
+            x.Origin,
+            x.Destination,
+            x.DispatchDate.ToString("yyyy-MM-dd"),
+            x.ExpectedDeliveryDate.ToString("yyyy-MM-dd"),
+            x.Status
+        }));
+
+        await ExportCsv("Petroflow_Shipments.csv", rows.ToArray());
+    }
+
+    private async Task ExportCsv(string fileName, string[][] rows)
+    {
+        if (exportModule is null)
+        {
+            errorMessage = "Export module is not ready. Refresh the page and try again.";
+            return;
+        }
+
+        try
+        {
+            await exportModule.InvokeVoidAsync(
+                "downloadCsv",
+                fileName,
+                rows
+            );
+
+            errorMessage = "";
+        }
+        catch (JSDisconnectedException)
+        {
+            errorMessage = "Browser connection was interrupted.";
+        }
+        catch (JSException ex)
+        {
+            errorMessage = "CSV export failed: " + ex.Message;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (exportModule is not null)
+        {
+            try
+            {
+                await exportModule.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Browser connection has already closed.
+            }
+            catch (JSException)
+            {
+                // Module is no longer available.
+            }
+        }
+    }
+}

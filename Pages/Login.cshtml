@@ -1,0 +1,112 @@
+@page
+@model Petroflow.Pages.LoginModel
+@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login | PETROFLOW</title>
+    <link rel="stylesheet" href="/css/account-auth.css" />
+</head>
+<body>
+    <main class="auth-shell">
+        <div class="auth-grid"></div>
+
+        <section class="auth-card">
+            <div class="auth-brand">
+                <div class="auth-logo">P</div>
+                <div>
+                    <div class="auth-brand-name">PETROFLOW</div>
+                    <div class="auth-brand-caption">INDUSTRIAL INTELLIGENCE</div>
+                </div>
+            </div>
+
+            <div class="auth-eyebrow">SECURE ACCESS PORTAL</div>
+
+            <h1>Welcome back</h1>
+
+            <p class="auth-description">
+                Sign in to access your petroleum supply chain platform.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
+            {
+                <div class="auth-success">
+                    @Model.SuccessMessage
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+            {
+                <div class="auth-error">
+                    @Model.ErrorMessage
+                </div>
+            }
+
+            <form method="post">
+                @Html.AntiForgeryToken()
+
+                <input type="hidden"
+                       name="ReturnUrl"
+                       value="@Model.ReturnUrl" />
+
+                <div class="auth-field">
+                    <label for="email">EMAIL ADDRESS</label>
+
+                    <input id="email"
+                           name="Input.Email"
+                           type="email"
+                           placeholder="name@example.com"
+                           autocomplete="username"
+                           value="@Model.Input.Email"
+                           required />
+                </div>
+
+                <div class="auth-field">
+                    <label for="password">PASSWORD</label>
+
+                    <input id="password"
+                           name="Input.Password"
+                           type="password"
+                           placeholder="Enter your password"
+                           autocomplete="current-password"
+                           required />
+                </div>
+
+                <div class="auth-options">
+                    <label class="remember-option">
+                        <input type="checkbox"
+                               name="Input.RememberMe"
+                               value="true"
+                               checked="@Model.Input.RememberMe" />
+                        Remember me
+                    </label>
+
+                    <a href="/ForgotPassword">
+                        Forgot password?
+                    </a>
+                </div>
+
+                <button class="auth-button" type="submit">
+                    SIGN IN TO PETROFLOW <span>→</span>
+                </button>
+            </form>
+
+            <div class="auth-divider"></div>
+
+            <div class="auth-bottom">
+                Don't have an account?
+                <a href="/Account/Register">Create account</a>
+            </div>
+
+            <div class="auth-footer">
+                PETROFLOW · SECURE INDUSTRIAL PLATFORM
+            </div>
+        </section>
+    </main>
+</body>
+</html>

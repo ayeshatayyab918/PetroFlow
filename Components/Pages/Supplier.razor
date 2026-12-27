@@ -1,0 +1,992 @@
+@page "/supplier"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+@using Petroflow.Data
+@using SupplierModel = Petroflow.Models.Supplier
+@using Microsoft.JSInterop
+
+@inject SupplierService SupplierService
+@inject IJSRuntime JS
+
+<PageTitle>Supplier Management | Petroflow</PageTitle>
+
+<div class="supplier-page">
+
+    <header class="supplier-header">
+        <div>
+            <span class="supplier-eyebrow">
+                PETROFLOW / PROCUREMENT NETWORK
+            </span>
+
+            <h1>Supplier Management</h1>
+
+            <p>
+                Register, monitor and manage petroleum suppliers.
+            </p>
+        </div>
+
+        <div class="supplier-header-code">
+            <span>SUPPLY DIVISION</span>
+            <strong>SP / 01</strong>
+        </div>
+    </header>
+
+    <div class="supplier-summary">
+
+        <div class="supplier-summary-item">
+            <span>TOTAL SUPPLIERS</span>
+            <strong>@suppliers.Count.ToString("00")</strong>
+            <small>Registered supplier records</small>
+        </div>
+
+        <div class="supplier-summary-item">
+            <span>DISPLAYED RECORDS</span>
+            <strong>@FilteredSuppliers.Count.ToString("00")</strong>
+            <small>Current search results</small>
+        </div>
+
+        <div class="supplier-summary-item">
+            <span>CONTACT AVAILABLE</span>
+            <strong>
+                @(suppliers.Count(s =>
+                    !string.IsNullOrWhiteSpace(s.ContactNumber))
+                    .ToString("00"))
+            </strong>
+            <small>Suppliers with contact numbers</small>
+        </div>
+
+        <div class="supplier-summary-item">
+            <span>ADDRESS AVAILABLE</span>
+            <strong>
+                @(suppliers.Count(s =>
+                    !string.IsNullOrWhiteSpace(s.Address))
+                    .ToString("00"))
+            </strong>
+            <small>Suppliers with business addresses</small>
+        </div>
+
+    </div>
+
+    <section class="supplier-entry-panel">
+
+        <div class="supplier-section-heading">
+            <div>
+                <span class="supplier-eyebrow">
+                    SUPPLIER REGISTRATION
+                </span>
+
+                <h2>
+                    @(isEditing
+                        ? "Update Supplier Record"
+                        : "Register Supplier")
+                </h2>
+
+                <p>
+                    Enter supplier information to maintain
+                    the supplier database.
+                </p>
+            </div>
+
+            <span class="supplier-section-index">01</span>
+        </div>
+
+        <form @onsubmit="SaveSupplier"
+              @onsubmit:preventDefault>
+
+            <div class="supplier-form-grid">
+
+                <div class="supplier-field">
+                    <label for="supplierName">SUPPLIER NAME</label>
+
+                    <input id="supplierName"
+                           type="text"
+                           @bind="supplier.SupplierName"
+                           placeholder="Enter supplier name"
+                           maxlength="100"
+                           required />
+                </div>
+
+                <div class="supplier-field">
+                    <label for="contactNumber">CONTACT NUMBER</label>
+
+                    <input id="contactNumber"
+                           type="text"
+                           @bind="supplier.ContactNumber"
+                           placeholder="Enter contact number"
+                           maxlength="20" />
+                </div>
+
+                <div class="supplier-field supplier-field-wide">
+                    <label for="supplierAddress">BUSINESS ADDRESS</label>
+
+                    <textarea id="supplierAddress"
+                              @bind="supplier.Address"
+                              placeholder="Enter supplier business address"
+                              maxlength="200"
+                              rows="3"></textarea>
+                </div>
+
+            </div>
+
+            <div class="supplier-form-actions">
+
+                <button type="submit"
+                        class="supplier-primary-button"
+                        disabled="@isBusy">
+
+                    @(isBusy
+                        ? "Please Wait..."
+                        : isEditing
+                            ? "Update Supplier"
+                            : "Register Supplier")
+
+                </button>
+
+                <button type="button"
+                        class="supplier-secondary-button"
+                        @onclick="CancelEdit"
+                        disabled="@isBusy">
+
+                    @(isEditing
+                        ? "Cancel Edit"
+                        : "Clear Form")
+
+                </button>
+
+            </div>
+
+        </form>
+
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="supplier-message supplier-error">
+                @errorMessage
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(successMessage))
+        {
+            <div class="supplier-message supplier-success">
+                @successMessage
+            </div>
+        }
+
+    </section>
+
+    <section class="supplier-register-panel">
+
+        <div class="supplier-section-heading">
+
+            <div>
+                <span class="supplier-eyebrow">
+                    SUPPLIER DATABASE
+                </span>
+
+                <h2>Supplier Directory</h2>
+
+                <p>
+                    View and manage all registered supplier records.
+                </p>
+            </div>
+
+            <div class="supplier-record-total">
+                <strong>@suppliers.Count.ToString("00")</strong>
+                <span>SUPPLIERS</span>
+            </div>
+
+        </div>
+
+        <div class="supplier-toolbar">
+
+            <div class="supplier-search">
+                <input type="search"
+                       @bind="searchText"
+                       @bind:event="oninput"
+                       placeholder="Search supplier name, contact or address..." />
+            </div>
+
+            <button type="button"
+                    class="supplier-secondary-button"
+                    @onclick="LoadSuppliers"
+                    disabled="@isBusy">
+
+                Refresh
+
+            </button>
+
+        </div>
+
+        @if (isLoading)
+        {
+            <div class="supplier-empty">
+                <span>DATABASE LOADING</span>
+                <h3>Loading suppliers</h3>
+                <p>
+                    Please wait while records are retrieved.
+                </p>
+            </div>
+        }
+        else if (suppliers.Count == 0)
+        {
+            <div class="supplier-empty">
+                <span>NO SUPPLIER DATA</span>
+                <h3>No suppliers registered</h3>
+                <p>
+                    Register a supplier to create your first record.
+                </p>
+            </div>
+        }
+        else if (FilteredSuppliers.Count == 0)
+        {
+            <div class="supplier-empty">
+                <span>SEARCH RESULTS</span>
+                <h3>No matching suppliers</h3>
+                <p>
+                    Try searching with a different keyword.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="supplier-table-wrap">
+
+                <table class="supplier-table">
+
+                    <thead>
+                        <tr>
+                            <th>SUPPLIER ID</th>
+                            <th>SUPPLIER NAME</th>
+                            <th>CONTACT NUMBER</th>
+                            <th>BUSINESS ADDRESS</th>
+                            <th>ACTIONS</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var item in FilteredSuppliers)
+                        {
+                            <tr @key="item.SupplierId">
+
+                                <td class="supplier-reference">
+                                    #@item.SupplierId.ToString("000")
+                                </td>
+
+                                <td class="supplier-name">
+                                    @item.SupplierName
+                                </td>
+
+                                <td>
+                                    @(string.IsNullOrWhiteSpace(item.ContactNumber)
+                                        ? "—"
+                                        : item.ContactNumber)
+                                </td>
+
+                                <td>
+                                    @(string.IsNullOrWhiteSpace(item.Address)
+                                        ? "—"
+                                        : item.Address)
+                                </td>
+
+                                <td>
+                                    <div class="supplier-actions">
+
+                                        <button type="button"
+                                                @onclick="() => EditSupplier(item)"
+                                                disabled="@isBusy">
+                                            Edit
+                                        </button>
+
+                                        <button type="button"
+                                                @onclick="() => DeleteSupplier(item)"
+                                                disabled="@isBusy">
+                                            Delete
+                                        </button>
+
+                                    </div>
+                                </td>
+
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+        }
+
+        <div class="supplier-footer">
+            <span>PETROFLOW SUPPLIER DATABASE</span>
+            <span>REGISTERED SUPPLIERS: @suppliers.Count</span>
+        </div>
+
+    </section>
+
+</div>
+
+<style>
+
+    .supplier-page {
+        width: 100%;
+        min-height: 100vh;
+        padding: 16px;
+        background: #e8ebee;
+        color: #20252b;
+        font-family: "Segoe UI", Arial, sans-serif;
+        box-sizing: border-box;
+    }
+
+    .supplier-page * {
+        box-sizing: border-box;
+    }
+
+    .supplier-header {
+        background: #191c1f;
+        color: #ffffff;
+        padding: 30px 32px;
+        min-height: 138px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        margin-bottom: 14px;
+        border: 1px solid #303438;
+    }
+
+    .supplier-header h1 {
+        color: #ffffff !important;
+        font-size: 29px;
+        font-weight: 700;
+        letter-spacing: -0.8px;
+        margin: 7px 0;
+    }
+
+    .supplier-header p {
+        color: #c0c5cb !important;
+        font-size: 13px;
+        margin: 0;
+    }
+
+    .supplier-eyebrow {
+        display: block;
+        color: #73808d;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+        margin-bottom: 7px;
+    }
+
+    .supplier-header .supplier-eyebrow {
+        color: #aab4bf !important;
+    }
+
+    .supplier-header-code {
+        border-left: 1px solid #60666d;
+        padding-left: 20px;
+        min-width: 120px;
+    }
+
+    .supplier-header-code span {
+        display: block;
+        color: #aab4bf;
+        font-size: 9px;
+        letter-spacing: 1px;
+    }
+
+    .supplier-header-code strong {
+        display: block;
+        color: #ffffff;
+        font-size: 22px;
+        margin-top: 5px;
+    }
+
+    .supplier-summary {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .supplier-summary-item {
+        background: #ffffff;
+        border: 1px solid #d5d9de;
+        padding: 16px 18px;
+        min-height: 108px;
+    }
+
+    .supplier-summary-item span {
+        display: block;
+        color: #65717d !important;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 1px;
+    }
+
+    .supplier-summary-item strong {
+        display: block;
+        color: #171b20 !important;
+        font-size: 26px;
+        font-weight: 700;
+        margin: 7px 0 3px;
+    }
+
+    .supplier-summary-item small {
+        color: #7c858e !important;
+        font-size: 11px;
+    }
+
+    .supplier-entry-panel,
+    .supplier-register-panel {
+        background: #ffffff;
+        border: 1px solid #d5d9de;
+        padding: 24px;
+        margin-bottom: 16px;
+    }
+
+    .supplier-section-heading {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 15px;
+        border-bottom: 1px solid #dce0e4;
+        padding-bottom: 18px;
+        margin-bottom: 20px;
+    }
+
+    .supplier-section-heading h2 {
+        color: #171b20 !important;
+        font-size: 20px;
+        font-weight: 700;
+        margin: 0 0 5px;
+    }
+
+    .supplier-section-heading p {
+        color: #727d88 !important;
+        font-size: 13px;
+        margin: 0;
+    }
+
+    .supplier-section-index {
+        color: #cbd0d6;
+        font-size: 27px;
+        font-weight: 700;
+    }
+
+    .supplier-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .supplier-field-wide {
+        grid-column: span 2;
+    }
+
+    .supplier-field label {
+        display: block;
+        color: #525e69 !important;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        margin-bottom: 7px;
+    }
+
+    .supplier-field input,
+    .supplier-field textarea,
+    .supplier-search input {
+        display: block;
+        width: 100% !important;
+        min-height: 42px;
+        padding: 10px 13px;
+        background: #f5f5f5 !important;
+        color: #22272c !important;
+        border: 1px solid #cfd5db !important;
+        border-radius: 0 !important;
+        font-family: inherit;
+        font-size: 13px;
+        outline: none;
+    }
+
+    .supplier-field textarea {
+        min-height: 85px;
+        resize: vertical;
+    }
+
+    .supplier-field input:focus,
+    .supplier-field textarea:focus,
+    .supplier-search input:focus {
+        background: #ffffff !important;
+        border-color: #30363c !important;
+        box-shadow: 0 0 0 2px rgba(0,0,0,0.08);
+    }
+
+    .supplier-field input::placeholder,
+    .supplier-field textarea::placeholder,
+    .supplier-search input::placeholder {
+        color: #87919b;
+    }
+
+    .supplier-form-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 20px;
+    }
+
+    .supplier-primary-button,
+    .supplier-secondary-button {
+        padding: 11px 19px;
+        min-height: 40px;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 0 !important;
+        cursor: pointer;
+    }
+
+    .supplier-primary-button {
+        background: #191c1f !important;
+        color: #ffffff !important;
+        border: 1px solid #191c1f !important;
+    }
+
+    .supplier-primary-button:hover {
+        background: #34393e !important;
+    }
+
+    .supplier-secondary-button {
+        background: #ffffff !important;
+        color: #252a30 !important;
+        border: 1px solid #cbd1d7 !important;
+    }
+
+    .supplier-secondary-button:hover {
+        background: #e9ecef !important;
+    }
+
+    .supplier-page button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .supplier-message {
+        margin-top: 15px;
+        padding: 12px 15px;
+        font-size: 13px;
+        border: 1px solid #cfd5db;
+        background: #f1f3f5;
+        color: #252a30;
+        overflow-wrap: anywhere;
+    }
+
+    .supplier-error {
+        border-left: 4px solid #444444;
+    }
+
+    .supplier-success {
+        border-left: 4px solid #777777;
+    }
+
+    .supplier-record-total {
+        text-align: right;
+    }
+
+    .supplier-record-total strong {
+        display: block;
+        color: #171b20 !important;
+        font-size: 25px;
+    }
+
+    .supplier-record-total span {
+        color: #727d88;
+        font-size: 10px;
+        letter-spacing: 1px;
+    }
+
+    .supplier-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+    .supplier-search {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .supplier-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .supplier-table {
+        width: 100%;
+        min-width: 680px;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .supplier-table th {
+        background: #eceff1 !important;
+        color: #515d68 !important;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.7px;
+        padding: 14px 12px;
+        text-align: left;
+        white-space: nowrap;
+        border-bottom: 1px solid #cfd5db;
+    }
+
+    .supplier-table td {
+        padding: 14px 12px;
+        color: #424b54 !important;
+        font-size: 13px;
+        border-bottom: 1px solid #e0e4e8;
+        vertical-align: middle;
+    }
+
+    .supplier-table tbody tr {
+        background: #ffffff;
+    }
+
+    .supplier-table tbody tr:hover {
+        background: #f1f3f5;
+    }
+
+    .supplier-reference {
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .supplier-table .supplier-name {
+        color: #171b20 !important;
+        font-weight: 700;
+    }
+
+    .supplier-actions {
+        display: flex;
+        gap: 6px;
+    }
+
+    .supplier-actions button {
+        background: #ffffff !important;
+        color: #252a30 !important;
+        border: 1px solid #cbd1d7 !important;
+        border-radius: 0 !important;
+        padding: 7px 12px;
+        font-size: 11px;
+        cursor: pointer;
+    }
+
+    .supplier-actions button:hover {
+        background: #191c1f !important;
+        color: #ffffff !important;
+    }
+
+    .supplier-empty {
+        text-align: center;
+        padding: 40px 15px;
+        background: #f7f8f9;
+        border: 1px dashed #cbd1d7;
+    }
+
+    .supplier-empty span {
+        color: #68737e;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 1px;
+    }
+
+    .supplier-empty h3 {
+        color: #20252b;
+        font-size: 19px;
+        margin: 10px 0 5px;
+    }
+
+    .supplier-empty p {
+        color: #727d88;
+        font-size: 13px;
+        margin: 0;
+    }
+
+    .supplier-footer {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        border-top: 1px solid #dce0e4;
+        margin-top: 18px;
+        padding-top: 14px;
+        color: #727d88;
+        font-size: 10px;
+        letter-spacing: 1px;
+    }
+
+    @@media (max-width: 900px) {
+        .supplier-summary {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @@media (max-width: 600px) {
+
+        .supplier-page {
+            padding: 10px;
+        }
+
+        .supplier-header {
+            padding: 22px 18px;
+            flex-wrap: wrap;
+        }
+
+        .supplier-header h1 {
+            font-size: 24px;
+        }
+
+        .supplier-entry-panel,
+        .supplier-register-panel {
+            padding: 16px;
+        }
+
+        .supplier-form-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .supplier-field-wide {
+            grid-column: span 1;
+        }
+
+        .supplier-toolbar {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .supplier-header-code {
+            border-left: none;
+            border-top: 1px solid #555b63;
+            padding: 10px 0 0;
+        }
+
+    }
+
+</style>
+
+@code {
+
+    private List<SupplierModel> suppliers = new();
+
+    private SupplierModel supplier = new();
+
+    private string searchText = "";
+    private string errorMessage = "";
+    private string successMessage = "";
+
+    private bool isEditing = false;
+    private bool isBusy = false;
+    private bool isLoading = true;
+
+    private List<SupplierModel> FilteredSuppliers =>
+        suppliers.Where(s =>
+
+            string.IsNullOrWhiteSpace(searchText) ||
+
+            (s.SupplierName ?? "").Contains(
+                searchText,
+                StringComparison.OrdinalIgnoreCase) ||
+
+            (s.ContactNumber ?? "").Contains(
+                searchText,
+                StringComparison.OrdinalIgnoreCase) ||
+
+            (s.Address ?? "").Contains(
+                searchText,
+                StringComparison.OrdinalIgnoreCase)
+
+        ).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSuppliers();
+    }
+
+    private async Task LoadSuppliers()
+    {
+        isLoading = true;
+        errorMessage = "";
+
+        try
+        {
+            suppliers = await SupplierService.GetSuppliers();
+        }
+        catch (Exception ex)
+        {
+            errorMessage =
+                "Unable to load suppliers: " + ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task SaveSupplier()
+    {
+        if (isBusy)
+            return;
+
+        errorMessage = "";
+        successMessage = "";
+
+        if (string.IsNullOrWhiteSpace(supplier.SupplierName))
+        {
+            errorMessage = "Supplier name is required.";
+            return;
+        }
+
+        if (supplier.SupplierName.Trim().Length > 100 ||
+            (supplier.ContactNumber?.Length ?? 0) > 20 ||
+            (supplier.Address?.Length ?? 0) > 200)
+        {
+            errorMessage =
+                "One or more fields exceed the allowed length.";
+
+            return;
+        }
+
+        isBusy = true;
+
+        try
+        {
+            supplier.SupplierName =
+                supplier.SupplierName.Trim();
+
+            if (isEditing)
+            {
+                await SupplierService.UpdateSupplier(supplier);
+
+                successMessage =
+                    "Supplier updated successfully.";
+            }
+            else
+            {
+                await SupplierService.AddSupplier(supplier);
+
+                successMessage =
+                    "Supplier registered successfully.";
+            }
+
+            supplier = new SupplierModel();
+
+            isEditing = false;
+            searchText = "";
+
+            await LoadSuppliers();
+        }
+        catch (Exception ex)
+        {
+            errorMessage =
+                "Unable to save supplier: " + ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private void EditSupplier(SupplierModel selectedSupplier)
+    {
+        errorMessage = "";
+        successMessage = "";
+
+        supplier = new SupplierModel
+        {
+            SupplierId = selectedSupplier.SupplierId,
+            SupplierName = selectedSupplier.SupplierName,
+            ContactNumber = selectedSupplier.ContactNumber,
+            Address = selectedSupplier.Address
+        };
+
+        isEditing = true;
+    }
+
+    private void CancelEdit()
+    {
+        supplier = new SupplierModel();
+
+        isEditing = false;
+
+        errorMessage = "";
+        successMessage = "";
+    }
+
+    private async Task DeleteSupplier(
+        SupplierModel selectedSupplier)
+    {
+        if (isBusy)
+            return;
+
+        errorMessage = "";
+        successMessage = "";
+
+        bool confirmed;
+
+        try
+        {
+            confirmed = await JS.InvokeAsync<bool>(
+                "confirm",
+                $"Are you sure you want to delete {selectedSupplier.SupplierName}?"
+            );
+        }
+        catch (JSException)
+        {
+            errorMessage =
+                "Unable to display the confirmation message.";
+
+            return;
+        }
+        catch (InvalidOperationException)
+        {
+            errorMessage =
+                "JavaScript is not available. Please try again.";
+
+            return;
+        }
+
+        if (!confirmed)
+            return;
+
+        isBusy = true;
+
+        try
+        {
+            await SupplierService.DeleteSupplier(
+                selectedSupplier.SupplierId
+            );
+
+            if (isEditing &&
+                supplier.SupplierId == selectedSupplier.SupplierId)
+            {
+                CancelEdit();
+            }
+
+            successMessage =
+                "Supplier deleted successfully.";
+
+            await LoadSuppliers();
+        }
+        catch (Exception ex)
+        {
+            errorMessage =
+                "Unable to delete supplier: " + ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+}

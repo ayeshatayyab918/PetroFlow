@@ -1,0 +1,289 @@
+
+@page "/customer"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+@using Petroflow.Data
+@using CustomerModel = Petroflow.Models.Customer
+
+@inject CustomerService CustomerService
+
+<PageTitle>Customer Relations | Petroflow</PageTitle>
+
+<div class="management-page customer-page">
+
+    <header class="customer-header">
+        <div>
+            <span class="customer-eyebrow">PETROFLOW / CUSTOMER RELATIONS</span>
+            <h1>Customer Management</h1>
+            <p>Maintain customer profiles and petroleum buyer information.</p>
+        </div>
+        <div class="customer-header-reference">
+            <span>CLIENT DATABASE</span>
+            <strong>CR / 05</strong>
+        </div>
+    </header>
+
+    <div class="customer-topline">
+        <div>
+            <span>TOTAL REGISTERED CUSTOMERS</span>
+            <strong>@customers.Count.ToString("00")</strong>
+        </div>
+        <div>
+            <span>RECORD STATUS</span>
+            <strong>DATABASE REGISTER</strong>
+        </div>
+        <div>
+            <span>FORM MODE</span>
+            <strong>@(isEditing ? "EDIT CUSTOMER" : "NEW CUSTOMER")</strong>
+        </div>
+    </div>
+
+    <section class="customer-form-panel">
+        <div class="customer-panel-heading">
+            <div>
+                <span class="customer-eyebrow">CUSTOMER PROFILE</span>
+                <h2>@(isEditing ? "Update Customer Information" : "Register a Customer")</h2>
+                <p>Enter the customer's contact and address details.</p>
+            </div>
+            <span class="customer-panel-index">01</span>
+        </div>
+
+        <div class="customer-form-grid">
+            <div class="customer-field">
+                <label>CUSTOMER NAME</label>
+                <input @bind="currentCustomer.CustomerName"
+                       placeholder="Enter customer or company name" />
+            </div>
+            <div class="customer-field">
+                <label>CONTACT NUMBER</label>
+                <input type="tel" @bind="currentCustomer.ContactNumber"
+                       placeholder="Enter contact number" />
+            </div>
+            <div class="customer-field customer-field-wide">
+                <label>ADDRESS</label>
+                <input @bind="currentCustomer.Address"
+                       placeholder="Enter customer business or delivery address" />
+            </div>
+        </div>
+
+        <div class="customer-form-actions">
+            <button class="customer-primary-button" @onclick="SaveCustomer">
+                @(isEditing ? "Save Customer Changes" : "Register Customer")
+            </button>
+            <button class="customer-secondary-button" @onclick="ClearForm">Clear Form</button>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(message))
+        {
+            <div class="customer-message">@message</div>
+        }
+    </section>
+
+    <section class="customer-directory">
+        <div class="customer-panel-heading">
+            <div>
+                <span class="customer-eyebrow">CUSTOMER DATABASE</span>
+                <h2>Customer Directory</h2>
+                <p>Registered petroleum buyers and customer contact records.</p>
+            </div>
+            <div class="customer-record-count">
+                <strong>@customers.Count.ToString("00")</strong>
+                <span>CLIENTS</span>
+            </div>
+        </div>
+
+        @if (customers.Count == 0)
+        {
+            <div class="customer-empty">
+                <span>DIRECTORY EMPTY</span>
+                <h3>No customer records found</h3>
+                <p>Register a customer to populate the directory.</p>
+            </div>
+        }
+        else
+        {
+            <div class="customer-table-wrap">
+                <table class="customer-table">
+                    <thead>
+                        <tr>
+                            <th>CUSTOMER ID</th>
+                            <th>CUSTOMER NAME</th>
+                            <th>CONTACT NUMBER</th>
+                            <th>ADDRESS</th>
+                            <th>ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var customer in customers)
+                        {
+                            <tr>
+                                <td class="customer-id">#@customer.CustomerId.ToString("000")</td>
+                                <td class="customer-name">@customer.CustomerName</td>
+                                <td>@(string.IsNullOrWhiteSpace(customer.ContactNumber) ? "—" : customer.ContactNumber)</td>
+                                <td class="customer-address">@(string.IsNullOrWhiteSpace(customer.Address) ? "—" : customer.Address)</td>
+                                <td>
+                                    <div class="customer-actions">
+                                        <button @onclick="() => EditCustomer(customer)">Edit</button>
+                                        <button @onclick="() => DeleteCustomer(customer.CustomerId)">Delete</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="customer-footer">
+            <span>PETROFLOW CUSTOMER RECORDS</span>
+            <span>DISPLAYING @customers.Count CUSTOMERS</span>
+        </div>
+    </section>
+
+</div>
+
+<style>
+.customer-page { color:#242930; }
+.customer-header { background:#17191d; color:#fff; padding:30px 34px; display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; border:1px solid #30343a; margin-bottom:15px; }
+.customer-eyebrow { display:block; color:#9299a2; font-size:10px; font-weight:800; letter-spacing:1.7px; margin-bottom:9px; }
+.customer-header h1 { font-size:29px; font-weight:700; letter-spacing:-1px; margin:0 0 7px; }
+.customer-header p { color:#aeb4bc; font-size:13px; margin:0; }
+.customer-header-reference { border-left:1px solid #555b63; padding:5px 0 5px 20px; }
+.customer-header-reference span,.customer-header-reference strong { display:block; }
+.customer-header-reference span { color:#9da4ad; font-size:9px; letter-spacing:1.2px; }
+.customer-header-reference strong { font-size:22px; margin-top:5px; }
+.customer-topline { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:17px; }
+.customer-topline > div { background:#fff; border:1px solid #dfe2e6; padding:17px 20px; }
+.customer-topline > div:first-child { background:#f0f1f2; }
+.customer-topline span { display:block; color:#77808a; font-size:9px; font-weight:800; letter-spacing:1px; }
+.customer-topline strong { display:block; font-size:17px; margin-top:8px; color:#30363d; }
+.customer-form-panel,.customer-directory { background:#fff; border:1px solid #dfe2e6; padding:25px; margin-bottom:17px; }
+.customer-panel-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:15px; border-bottom:1px solid #e7e9ec; padding-bottom:18px; margin-bottom:21px; }
+.customer-panel-heading h2 { font-size:20px; font-weight:700; margin:0 0 5px; }
+.customer-panel-heading p { color:#858c95; font-size:12px; margin:0; }
+.customer-panel-index { color:#d5d9de; font-size:27px; font-weight:700; }
+.customer-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:17px; }
+.customer-field-wide { grid-column:span 2; }
+.customer-field label { display:block; font-size:10px; font-weight:800; letter-spacing:1px; color:#626b75; margin-bottom:8px; }
+.customer-field input { width:100%; min-height:42px; padding:11px 12px; background:#fafafa; border:1px solid #d9dde2; color:#2b3036; font-size:12px; outline:none; border-radius:0; }
+.customer-field input:focus { border-color:#7c91a4; background:#fff; }
+.customer-form-actions { display:flex; gap:9px; flex-wrap:wrap; margin-top:20px; }
+.customer-primary-button,.customer-secondary-button { padding:11px 17px; font-size:11px; font-weight:700; border:1px solid #252a30; cursor:pointer; }
+.customer-primary-button { background:#202329; color:#fff; }
+.customer-secondary-button { background:#fff; color:#343a42; border-color:#d4d8dd; }
+.customer-primary-button:hover { background:#3b424b; }
+.customer-secondary-button:hover { background:#f1f2f3; }
+.customer-message { margin-top:15px; padding:11px 13px; background:#f2f3f4; border:1px solid #dfe2e6; color:#515b66; font-size:12px; }
+.customer-record-count { text-align:right; }
+.customer-record-count strong { display:block; font-size:24px; }
+.customer-record-count span { color:#858c95; font-size:9px; letter-spacing:1px; }
+.customer-table-wrap { overflow-x:auto; }
+.customer-table { width:100%; min-width:720px; border-collapse:collapse; }
+.customer-table th { background:#f0f1f2; color:#69717b; font-size:9px; letter-spacing:.8px; text-align:left; padding:13px 11px; border-bottom:1px solid #dfe2e6; white-space:nowrap; }
+.customer-table td { padding:14px 11px; color:#5e6670; font-size:11px; border-bottom:1px solid #eceef0; }
+.customer-id { color:#858c95 !important; font-weight:700; }
+.customer-name { color:#30363d !important; font-weight:700; }
+.customer-address { max-width:260px; }
+.customer-actions { display:flex; gap:5px; }
+.customer-actions button { padding:6px 10px; background:#fff; border:1px solid #d8dce1; color:#46515c; font-size:10px; cursor:pointer; }
+.customer-actions button:hover { background:#f0f2f4; }
+.customer-empty { text-align:center; padding:50px 15px; border:1px dashed #d8dce1; }
+.customer-empty span { color:#858c95; font-size:10px; font-weight:800; letter-spacing:1.2px; }
+.customer-empty h3 { font-size:18px; color:#343a42; margin:10px 0 5px; }
+.customer-empty p { font-size:12px; color:#9299a2; margin:0; }
+.customer-footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; border-top:1px solid #e7e9ec; margin-top:16px; padding-top:13px; color:#9299a2; font-size:9px; letter-spacing:1px; }
+@@media(max-width:650px) { .customer-header { padding:23px 19px; } .customer-header h1 { font-size:24px; } .customer-topline { grid-template-columns:1fr; } .customer-form-panel,.customer-directory { padding:18px; } .customer-form-grid { grid-template-columns:1fr; } .customer-field-wide { grid-column:span 1; } }
+</style>
+
+@code {
+    private List<CustomerModel> customers = new();
+    private CustomerModel currentCustomer = new();
+    private bool isEditing;
+    private string message = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCustomers();
+    }
+
+    private async Task LoadCustomers()
+    {
+        try
+        {
+            customers = await CustomerService.GetCustomers();
+        }
+        catch (Exception ex)
+        {
+            message = "Database error: " + ex.Message;
+        }
+    }
+
+    private async Task SaveCustomer()
+    {
+        if (string.IsNullOrWhiteSpace(currentCustomer.CustomerName))
+        {
+            message = "Please enter customer name.";
+            return;
+        }
+
+        try
+        {
+            if (isEditing)
+            {
+                await CustomerService.UpdateCustomer(currentCustomer);
+                message = "Customer updated successfully!";
+            }
+            else
+            {
+                await CustomerService.AddCustomer(currentCustomer);
+                message = "Customer added successfully!";
+            }
+
+            ClearForm();
+            await LoadCustomers();
+        }
+        catch (Exception ex)
+        {
+            message = "Error: " + ex.Message;
+        }
+    }
+
+    private void EditCustomer(CustomerModel customer)
+    {
+        currentCustomer = new CustomerModel
+        {
+            CustomerId = customer.CustomerId,
+            CustomerName = customer.CustomerName,
+            ContactNumber = customer.ContactNumber,
+            Address = customer.Address
+        };
+
+        isEditing = true;
+        message = "Editing customer #" + customer.CustomerId;
+    }
+
+    private async Task DeleteCustomer(int id)
+    {
+        try
+        {
+            await CustomerService.DeleteCustomer(id);
+            if (currentCustomer.CustomerId == id)
+                ClearForm();
+
+            await LoadCustomers();
+            message = "Customer deleted successfully!";
+        }
+        catch (Exception ex)
+        {
+            message = "Delete error: " + ex.Message;
+        }
+    }
+
+    private void ClearForm()
+    {
+        currentCustomer = new CustomerModel();
+        isEditing = false;
+    }
+}
+

@@ -1,0 +1,341 @@
+@page "/distribution"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+@using Petroflow.Data
+@using Petroflow.Models
+@using CustomerModel = Petroflow.Models.Customer
+
+@inject DistributionService DistributionService
+@inject CustomerService CustomerService
+
+<PageTitle>Distribution Operations | Petroflow</PageTitle>
+
+<div class="management-page distribution-page">
+
+    <header class="distribution-header">
+        <div>
+            <span class="distribution-eyebrow">PETROFLOW / DOWNSTREAM OPERATIONS</span>
+            <h1>Distribution Operations</h1>
+            <p>Manage petroleum orders, customer allocation and delivery schedules.</p>
+        </div>
+        <div class="distribution-header-code">
+            <span>ORDER MANAGEMENT</span>
+            <strong>DS / 06</strong>
+        </div>
+    </header>
+
+    <div class="distribution-overview">
+        <div>
+            <span>TOTAL ORDERS</span>
+            <strong>@orders.Count.ToString("00")</strong>
+            <small>Recorded distribution orders</small>
+        </div>
+        <div>
+            <span>IN TRANSIT</span>
+            <strong>@orders.Count(x => x.Status == "In Transit").ToString("00")</strong>
+            <small>Orders marked in transit</small>
+        </div>
+        <div>
+            <span>DELIVERED</span>
+            <strong>@orders.Count(x => x.Status == "Delivered").ToString("00")</strong>
+            <small>Completed delivery records</small>
+        </div>
+        <div>
+            <span>REGISTERED CUSTOMERS</span>
+            <strong>@customers.Count.ToString("00")</strong>
+            <small>Available customer accounts</small>
+        </div>
+    </div>
+
+    <section class="distribution-order-panel">
+        <div class="distribution-section-heading">
+            <div>
+                <span class="distribution-eyebrow">ORDER WORKSPACE</span>
+                <h2>@(isEditing ? "Update Distribution Order" : "Create Distribution Order")</h2>
+                <p>Assign a petroleum product to a customer and set its delivery details.</p>
+            </div>
+            <span class="distribution-index">01</span>
+        </div>
+
+        <div class="distribution-form-grid">
+
+            <div class="distribution-field">
+                <label>CUSTOMER</label>
+                <select class="form-select" @bind="order.CustomerId">
+                    <option value="0">Select customer</option>
+                    @foreach (var customer in customers)
+                    {
+                        <option value="@customer.CustomerId">@customer.CustomerName</option>
+                    }
+                </select>
+            </div>
+
+            <div class="distribution-field">
+                <label>PETROLEUM PRODUCT</label>
+                <select class="form-select" @bind="order.ProductName">
+                    <option value="">Select product</option>
+                    <option>Petrol</option>
+                    <option>Diesel</option>
+                    <option>Jet Fuel</option>
+                    <option>LPG</option>
+                </select>
+            </div>
+
+            <div class="distribution-field">
+                <label>QUANTITY</label>
+                <InputNumber class="form-control" @bind-Value="order.Quantity" />
+            </div>
+
+            <div class="distribution-field">
+                <label>ORDER STATUS</label>
+                <select class="form-select" @bind="order.Status">
+                    <option>Pending</option>
+                    <option>In Transit</option>
+                    <option>Delivered</option>
+                </select>
+            </div>
+
+            <div class="distribution-field">
+                <label>ORDER DATE</label>
+                <InputDate class="form-control" @bind-Value="order.OrderDate" />
+            </div>
+
+            <div class="distribution-field">
+                <label>DELIVERY DATE</label>
+                <InputDate class="form-control" @bind-Value="order.DeliveryDate" />
+            </div>
+        </div>
+
+        <div class="distribution-form-actions">
+            <button class="distribution-primary" @onclick="SaveOrder">
+                @(isEditing ? "Update Order" : "Create Order")
+            </button>
+            <button class="distribution-secondary" @onclick="ClearForm">Clear Form</button>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(message))
+        {
+            <div class="distribution-message">@message</div>
+        }
+    </section>
+
+    <section class="distribution-register">
+        <div class="distribution-section-heading">
+            <div>
+                <span class="distribution-eyebrow">DISTRIBUTION DATABASE</span>
+                <h2>Order Register</h2>
+                <p>Review customer orders and their current delivery status.</p>
+            </div>
+            <div class="distribution-count">
+                <strong>@orders.Count.ToString("00")</strong>
+                <span>ORDERS</span>
+            </div>
+        </div>
+
+        @if (orders.Count == 0)
+        {
+            <div class="distribution-empty">
+                <span>NO DISTRIBUTION RECORDS</span>
+                <p>New customer orders will appear here after registration.</p>
+            </div>
+        }
+        else
+        {
+            <div class="distribution-table-wrap">
+                <table class="distribution-table">
+                    <thead>
+                        <tr>
+                            <th>ORDER ID</th>
+                            <th>CUSTOMER</th>
+                            <th>PRODUCT</th>
+                            <th>QUANTITY</th>
+                            <th>ORDER DATE</th>
+                            <th>DELIVERY DATE</th>
+                            <th>STATUS</th>
+                            <th>ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in orders)
+                        {
+                            <tr>
+                                <td class="distribution-id">#@item.DistributionOrderId.ToString("000")</td>
+                                <td class="distribution-customer">@item.CustomerName</td>
+                                <td>@item.ProductName</td>
+                                <td>@item.Quantity</td>
+                                <td>@item.OrderDate.ToString("dd MMM yyyy")</td>
+                                <td>@item.DeliveryDate.ToString("dd MMM yyyy")</td>
+                                <td><span class="distribution-status">@item.Status</span></td>
+                                <td>
+                                    <div class="distribution-actions">
+                                        <button @onclick="() => EditOrder(item)">Edit</button>
+                                        <button @onclick="() => DeleteOrder(item.DistributionOrderId)">Delete</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="distribution-footer">
+            <span>PETROFLOW DISTRIBUTION REGISTER</span>
+            <span>@orders.Count TOTAL ORDERS</span>
+        </div>
+    </section>
+</div>
+
+<style>
+.distribution-page { color:#242930; }
+.distribution-header { background:#17191d; color:#fff; padding:30px 34px; display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; border:1px solid #30343a; margin-bottom:16px; }
+.distribution-eyebrow { display:block; color:#9299a2; font-size:10px; font-weight:800; letter-spacing:1.7px; margin-bottom:9px; }
+.distribution-header h1 { font-size:29px; font-weight:700; letter-spacing:-1px; margin:0 0 7px; }
+.distribution-header p { color:#aeb4bc; font-size:13px; margin:0; }
+.distribution-header-code { border-left:1px solid #555b63; padding:5px 0 5px 20px; }
+.distribution-header-code span,.distribution-header-code strong { display:block; }
+.distribution-header-code span { color:#9da4ad; font-size:9px; letter-spacing:1.2px; }
+.distribution-header-code strong { font-size:22px; margin-top:5px; }
+.distribution-overview { display:grid; grid-template-columns:repeat(4,1fr); gap:11px; margin-bottom:17px; }
+.distribution-overview > div { background:#fff; border:1px solid #dfe2e6; padding:17px 18px; }
+.distribution-overview > div:first-child { background:#f0f1f2; }
+.distribution-overview span { display:block; color:#77808a; font-size:9px; font-weight:800; letter-spacing:1px; }
+.distribution-overview strong { display:block; color:#252a30; font-size:24px; margin:7px 0 2px; }
+.distribution-overview small { color:#9299a2; font-size:10px; }
+.distribution-order-panel,.distribution-register { background:#fff; border:1px solid #dfe2e6; padding:25px; margin-bottom:17px; }
+.distribution-section-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:15px; border-bottom:1px solid #e7e9ec; padding-bottom:18px; margin-bottom:21px; }
+.distribution-section-heading h2 { font-size:20px; font-weight:700; margin:0 0 5px; }
+.distribution-section-heading p { color:#858c95; font-size:12px; margin:0; }
+.distribution-index { font-size:27px; font-weight:700; color:#d5d9de; }
+.distribution-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:17px; }
+.distribution-field label { display:block; color:#626b75; font-size:10px; font-weight:800; letter-spacing:1px; margin-bottom:8px; }
+.distribution-field input,.distribution-field select { width:100%; min-height:42px; padding:10px 12px; background:#fafafa; border:1px solid #d9dde2; border-radius:0; color:#2b3036; font-size:12px; outline:none; }
+.distribution-field input:focus,.distribution-field select:focus { border-color:#7c91a4; background:#fff; }
+.distribution-form-actions { display:flex; gap:9px; flex-wrap:wrap; margin-top:20px; }
+.distribution-primary,.distribution-secondary { padding:11px 17px; border:1px solid #252a30; font-size:11px; font-weight:700; cursor:pointer; }
+.distribution-primary { background:#202329; color:#fff; }
+.distribution-secondary { background:#fff; color:#343a42; border-color:#d4d8dd; }
+.distribution-primary:hover { background:#3b424b; }
+.distribution-secondary:hover { background:#f1f2f3; }
+.distribution-message { margin-top:15px; padding:11px 13px; background:#f2f3f4; border:1px solid #dfe2e6; color:#515b66; font-size:12px; }
+.distribution-count { text-align:right; }
+.distribution-count strong { display:block; font-size:24px; }
+.distribution-count span { color:#858c95; font-size:9px; letter-spacing:1px; }
+.distribution-table-wrap { overflow-x:auto; }
+.distribution-table { width:100%; min-width:850px; border-collapse:collapse; }
+.distribution-table th { background:#f0f1f2; color:#69717b; font-size:9px; letter-spacing:.8px; padding:13px 10px; text-align:left; white-space:nowrap; border-bottom:1px solid #dfe2e6; }
+.distribution-table td { padding:14px 10px; font-size:11px; color:#5e6670; border-bottom:1px solid #eceef0; white-space:nowrap; }
+.distribution-id { color:#858c95 !important; font-weight:700; }
+.distribution-customer { color:#30363d !important; font-weight:700; }
+.distribution-status { display:inline-block; padding:6px 8px; background:#eef0f2; color:#535e69; font-size:9px; font-weight:800; }
+.distribution-actions { display:flex; gap:5px; }
+.distribution-actions button { background:#fff; border:1px solid #d8dce1; color:#46515c; padding:6px 9px; font-size:10px; cursor:pointer; }
+.distribution-actions button:hover { background:#f0f2f4; }
+.distribution-empty { text-align:center; padding:50px 15px; border:1px dashed #d8dce1; }
+.distribution-empty span { color:#858c95; font-size:10px; font-weight:800; letter-spacing:1.2px; }
+.distribution-empty p { color:#9299a2; font-size:12px; margin:8px 0 0; }
+.distribution-footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; border-top:1px solid #e7e9ec; margin-top:16px; padding-top:13px; color:#9299a2; font-size:9px; letter-spacing:1px; }
+@@media(max-width:850px) { .distribution-overview { grid-template-columns:repeat(2,1fr); } }
+@@media(max-width:650px) { .distribution-header { padding:23px 19px; } .distribution-header h1 { font-size:24px; } .distribution-order-panel,.distribution-register { padding:18px; } .distribution-form-grid { grid-template-columns:1fr; } }
+</style>
+
+@code {
+    private List<DistributionOrder> orders = new();
+    private List<CustomerModel> customers = new();
+    private DistributionOrder order = new();
+    private bool isEditing;
+    private string message = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            customers = await CustomerService.GetCustomers();
+            orders = DistributionService.GetOrders();
+        }
+        catch (Exception ex)
+        {
+            message = "Database error: " + ex.Message;
+        }
+    }
+
+    private async Task SaveOrder()
+    {
+        if (order.CustomerId <= 0 ||
+            string.IsNullOrWhiteSpace(order.ProductName) ||
+            order.Quantity <= 0 ||
+            order.DeliveryDate < order.OrderDate)
+        {
+            message = "Please enter valid order details and dates.";
+            return;
+        }
+
+        try
+        {
+            if (isEditing)
+            {
+                DistributionService.UpdateOrder(order);
+                message = "Distribution order updated successfully.";
+            }
+            else
+            {
+                DistributionService.AddOrder(order);
+                message = "Distribution order added successfully.";
+            }
+
+            ClearForm();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            message = "Error: " + ex.Message;
+        }
+    }
+
+    private void EditOrder(DistributionOrder selectedOrder)
+    {
+        order = new DistributionOrder
+        {
+            DistributionOrderId = selectedOrder.DistributionOrderId,
+            CustomerId = selectedOrder.CustomerId,
+            CustomerName = selectedOrder.CustomerName,
+            ProductName = selectedOrder.ProductName,
+            Quantity = selectedOrder.Quantity,
+            OrderDate = selectedOrder.OrderDate,
+            DeliveryDate = selectedOrder.DeliveryDate,
+            Status = selectedOrder.Status
+        };
+
+        isEditing = true;
+        message = "";
+    }
+
+    private async Task DeleteOrder(int id)
+    {
+        try
+        {
+            DistributionService.DeleteOrder(id);
+            if (order.DistributionOrderId == id)
+                ClearForm();
+
+            message = "Distribution order deleted successfully.";
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            message = "Delete error: " + ex.Message;
+        }
+    }
+
+    private void ClearForm()
+    {
+        order = new DistributionOrder();
+        isEditing = false;
+    }
+}

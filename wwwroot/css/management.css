@@ -1,0 +1,367 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+/* =========================================
+   PETROFLOW - MANAGEMENT DESIGN SYSTEM
+   Luxury Black / White / Silver
+========================================= */
+
+.management-page {
+    --mp-black: #111315;
+    --mp-dark: #202428;
+    --mp-charcoal: #343a40;
+    --mp-silver: #dfe3e7;
+    --mp-light: #f3f5f7;
+    --mp-white: #ffffff;
+    --mp-text: #252a2e;
+    --mp-muted: #747d85;
+    --mp-accent: #62b9d0;
+    --mp-border: #d7dce1;
+
+    min-height: 100vh;
+    padding: 32px;
+    background: #edf0f3;
+    color: var(--mp-text);
+    font-family: 'Manrope', 'Segoe UI', sans-serif;
+    font-size: 14px;
+}
+
+/* MAIN PAGE HEADER */
+
+.management-page .management-header {
+    position: relative;
+    padding: 28px 32px;
+    margin-bottom: 26px;
+    overflow: hidden;
+    color: white;
+    background: linear-gradient(115deg, #111315, #30363b);
+    border: 1px solid #090a0b;
+    border-radius: 5px;
+}
+
+.management-page .management-header::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 35%;
+    height: 2px;
+    background: var(--mp-accent);
+}
+
+.management-page h1,
+.management-page h2,
+.management-page h3,
+.management-page h4 {
+    font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+.management-page .management-header h1,
+.management-page .management-header h2 {
+    margin: 0;
+    color: #fff;
+    font-size: 27px;
+    letter-spacing: -0.8px;
+}
+
+.management-page .management-header p {
+    margin: 8px 0 0;
+    color: #c5cbd0;
+    font-size: 13px;
+}
+
+/* GENERAL HEADINGS */
+
+.management-page h2,
+.management-page h3 {
+    color: #202428;
+}
+
+.management-page .section-title {
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--mp-border);
+    font-size: 19px;
+}
+
+/* CONTENT PANELS */
+
+.management-page .management-card,
+.management-page .management-section,
+.management-page .card {
+    margin-bottom: 22px;
+    padding: 24px;
+    background: #fff;
+    border: 1px solid var(--mp-border);
+    border-radius: 5px;
+    box-shadow: none;
+}
+
+.management-page .card-header {
+    padding: 14px 18px;
+    color: #fff;
+    background: var(--mp-dark);
+    border-bottom: 1px solid #090a0b;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 600;
+}
+
+.management-page .card-body {
+    padding: 22px;
+}
+
+/* STATISTIC PANELS */
+
+.management-page .management-stat {
+    height: 100%;
+    padding: 20px;
+    background: #fff;
+    border: 1px solid var(--mp-border);
+    border-left: 3px solid #343a40;
+    border-radius: 4px;
+}
+
+.management-page .management-stat .stat-label {
+    color: var(--mp-muted);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.management-page .management-stat .stat-value {
+    margin-top: 9px;
+    color: var(--mp-black);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 27px;
+    font-weight: 700;
+}
+
+/* FORM LABELS */
+
+.management-page label,
+.management-page .form-label {
+    display: block;
+    margin-bottom: 8px;
+    color: #30363b;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.25px;
+}
+
+/* INPUTS */
+
+.management-page .form-control,
+.management-page .form-select,
+.management-page input,
+.management-page select,
+.management-page textarea {
+    min-height: 43px;
+    padding: 10px 13px;
+    color: #24292e;
+    background: #fff;
+    border: 1px solid #cbd1d7;
+    border-radius: 4px;
+    font-family: 'Manrope', sans-serif;
+    font-size: 13px;
+    box-shadow: none;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.management-page textarea {
+    min-height: 95px;
+    resize: vertical;
+}
+
+.management-page .form-control:focus,
+.management-page .form-select:focus,
+.management-page input:focus,
+.management-page select:focus,
+.management-page textarea:focus {
+    background: #fff;
+    border-color: #40484f;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(65, 80, 90, 0.10);
+}
+
+.management-page input::placeholder,
+.management-page textarea::placeholder {
+    color: #9ba2a9;
+}
+
+/* BUTTONS */
+
+.management-page .btn {
+    min-height: 39px;
+    padding: 9px 18px;
+    border-radius: 4px;
+    font-family: 'Manrope', sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    transition: all 0.2s ease;
+}
+
+.management-page .btn-primary {
+    color: #fff;
+    background: #202428;
+    border: 1px solid #202428;
+}
+
+.management-page .btn-primary:hover {
+    color: #fff;
+    background: #3a444c;
+    border-color: #3a444c;
+}
+
+.management-page .btn-secondary {
+    color: #252a2e;
+    background: #e5e8eb;
+    border: 1px solid #cbd1d7;
+}
+
+.management-page .btn-secondary:hover {
+    background: #d5dbe0;
+}
+
+.management-page .btn-success {
+    color: #fff;
+    background: #344b50;
+    border-color: #344b50;
+}
+
+.management-page .btn-danger {
+    color: #fff;
+    background: #343434;
+    border-color: #343434;
+}
+
+.management-page .btn-warning {
+    color: #202428;
+    background: #dce1e5;
+    border-color: #bfc7ce;
+}
+
+/* TABLES */
+
+.management-page .table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--mp-border);
+    border-radius: 4px;
+}
+
+.management-page table {
+    width: 100%;
+    margin-bottom: 0;
+    border-collapse: collapse;
+    background: #fff;
+}
+
+.management-page .table thead th,
+.management-page table thead th {
+    padding: 15px 14px;
+    color: #fff;
+    background: #24292d;
+    border: 1px solid #343a40;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.management-page .table tbody td,
+.management-page table tbody td {
+    padding: 13px 14px;
+    color: #343a40;
+    border-bottom: 1px solid #e5e8eb;
+    font-size: 12px;
+    vertical-align: middle;
+}
+
+.management-page .table tbody tr:hover,
+.management-page table tbody tr:hover {
+    background: #f3f6f8;
+}
+
+/* STATUS LABELS */
+
+.management-page .badge,
+.management-page .status-badge {
+    display: inline-block;
+    padding: 6px 10px;
+    color: #30363b;
+    background: #e7ebee;
+    border: 1px solid #cbd1d7;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+}
+
+/* ALERTS */
+
+.management-page .alert {
+    padding: 13px 16px;
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+/* DIVIDERS */
+
+.management-page hr {
+    margin: 22px 0;
+    border: 0;
+    border-top: 1px solid #dce1e5;
+    opacity: 1;
+}
+
+/* EMPTY STATES */
+
+.management-page .empty-state {
+    padding: 35px 20px;
+    color: #7b858d;
+    background: #f7f8f9;
+    border: 1px dashed #cbd1d7;
+    text-align: center;
+}
+
+/* PAGINATION */
+
+.management-page .page-link {
+    color: #252a2e;
+    background: #fff;
+    border-color: #d7dce1;
+}
+
+.management-page .page-link:hover {
+    color: #fff;
+    background: #252a2e;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+    .management-page {
+        padding: 16px;
+    }
+
+    .management-page .management-header {
+        padding: 22px;
+    }
+
+    .management-page .management-header h1,
+    .management-page .management-header h2 {
+        font-size: 22px;
+    }
+
+    .management-page .management-card,
+    .management-page .management-section,
+    .management-page .card {
+        padding: 16px;
+    }
+}

@@ -1,0 +1,412 @@
+
+@page "/shipment"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+@using Petroflow.Data
+@using ShipmentModel = Petroflow.Models.Shipment
+@using ProcurementModel = Petroflow.Models.Procurement
+
+@inject ShipmentService ShipmentService
+@inject ProcurementService ProcurementService
+
+<PageTitle>Shipment Control | Petroflow</PageTitle>
+
+<div class="management-page shipment-page">
+
+    <header class="shipment-header">
+        <div>
+            <span class="shipment-eyebrow">PETROFLOW / LOGISTICS NETWORK</span>
+            <h1>Shipment Control</h1>
+            <p>Register, monitor and manage petroleum transportation records.</p>
+        </div>
+        <div class="shipment-header-code">
+            <span>LOGISTICS DIVISION</span>
+            <strong>SH / 03</strong>
+        </div>
+    </header>
+
+    <div class="shipment-summary">
+        <div class="shipment-summary-item">
+            <span>TOTAL SHIPMENTS</span>
+            <strong>@shipments.Count.ToString("00")</strong>
+            <small>Registered shipment records</small>
+        </div>
+        <div class="shipment-summary-item">
+            <span>IN TRANSIT</span>
+            <strong>@shipments.Count(x => x.DeliveryStatus == "In Transit").ToString("00")</strong>
+            <small>Currently marked in transit</small>
+        </div>
+        <div class="shipment-summary-item">
+            <span>DELIVERED</span>
+            <strong>@shipments.Count(x => x.DeliveryStatus == "Delivered").ToString("00")</strong>
+            <small>Marked as delivered</small>
+        </div>
+        <div class="shipment-summary-item">
+            <span>PENDING</span>
+            <strong>@shipments.Count(x => x.DeliveryStatus == "Pending").ToString("00")</strong>
+            <small>Awaiting shipment progress</small>
+        </div>
+    </div>
+
+    <section class="shipment-entry-panel">
+        <div class="shipment-section-heading">
+            <div>
+                <span class="shipment-eyebrow">SHIPMENT REGISTRATION</span>
+                <h2>@(isEditing ? "Update Shipment Record" : "Create Shipment Record")</h2>
+                <p>Connect a procurement order with its transportation details.</p>
+            </div>
+            <span class="shipment-section-index">01</span>
+        </div>
+
+        <div class="shipment-form-grid">
+
+            <div class="shipment-field shipment-field-wide">
+                <label>PROCUREMENT RECORD</label>
+                <select @bind="procurementId">
+                    <option value="0">Select a procurement order</option>
+                    @foreach (var item in procurements)
+                    {
+                        <option value="@item.ProcurementId">
+                            @item.ProductName - Procurement #@item.ProcurementId
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="shipment-field">
+                <label>TRANSPORT TYPE</label>
+                <select @bind="transportType">
+                    <option value="">Select transport method</option>
+                    <option value="Ship">Ship</option>
+                    <option value="Truck">Truck</option>
+                    <option value="Pipeline">Pipeline</option>
+                    <option value="Train">Train</option>
+                </select>
+            </div>
+
+            <div class="shipment-field">
+                <label>DELIVERY STATUS</label>
+                <select @bind="deliveryStatus">
+                    <option value="Pending">Pending</option>
+                    <option value="In Transit">In Transit</option>
+                    <option value="Delivered">Delivered</option>
+                    <option value="Delayed">Delayed</option>
+                </select>
+            </div>
+
+            <div class="shipment-field">
+                <label>ORIGIN</label>
+                <input @bind="origin" placeholder="Enter departure location" />
+            </div>
+
+            <div class="shipment-field">
+                <label>DESTINATION</label>
+                <input @bind="destination" placeholder="Enter delivery location" />
+            </div>
+
+            <div class="shipment-field">
+                <label>DISPATCH DATE</label>
+                <input type="date" @bind="dispatchDate" />
+            </div>
+
+            <div class="shipment-field">
+                <label>EXPECTED DELIVERY DATE</label>
+                <input type="date" @bind="expectedDeliveryDate" />
+            </div>
+
+        </div>
+
+        <div class="shipment-route-preview">
+            <div class="shipment-route-point">
+                <span>FROM</span>
+                <strong>@(string.IsNullOrWhiteSpace(origin) ? "Origin not set" : origin)</strong>
+            </div>
+            <div class="shipment-route-line"></div>
+            <div class="shipment-route-point shipment-route-destination">
+                <span>TO</span>
+                <strong>@(string.IsNullOrWhiteSpace(destination) ? "Destination not set" : destination)</strong>
+            </div>
+        </div>
+
+        <div class="shipment-form-actions">
+            <button class="shipment-primary-button" @onclick="SaveShipment">
+                @(isEditing ? "Update Shipment" : "Register Shipment")
+            </button>
+            <button class="shipment-secondary-button" @onclick="ClearForm">
+                Clear Form
+            </button>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(message))
+        {
+            <div class="shipment-message">@message</div>
+        }
+    </section>
+
+    <section class="shipment-register-panel">
+        <div class="shipment-section-heading">
+            <div>
+                <span class="shipment-eyebrow">TRANSPORT RECORDS</span>
+                <h2>Shipment Register</h2>
+                <p>All shipment records stored in the database.</p>
+            </div>
+            <div class="shipment-record-total">
+                <strong>@shipments.Count.ToString("00")</strong>
+                <span>SHIPMENTS</span>
+            </div>
+        </div>
+
+        @if (shipments.Count == 0)
+        {
+            <div class="shipment-empty">
+                <span>NO SHIPMENT DATA</span>
+                <h3>No shipments registered</h3>
+                <p>Register a shipment to begin tracking transportation records.</p>
+            </div>
+        }
+        else
+        {
+            <div class="shipment-table-wrap">
+                <table class="shipment-table">
+                    <thead>
+                        <tr>
+                            <th>SHIPMENT ID</th>
+                            <th>PROCUREMENT</th>
+                            <th>TRANSPORT</th>
+                            <th>ORIGIN</th>
+                            <th>DESTINATION</th>
+                            <th>DISPATCH</th>
+                            <th>EXPECTED DELIVERY</th>
+                            <th>STATUS</th>
+                            <th>ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in shipments)
+                        {
+                            <tr>
+                                <td class="shipment-reference">#@item.ShipmentId.ToString("000")</td>
+                                <td>@item.ProcurementName</td>
+                                <td class="shipment-transport">@item.TransportType</td>
+                                <td>@item.Origin</td>
+                                <td>@item.Destination</td>
+                                <td>@item.DispatchDate.ToString("dd MMM yyyy")</td>
+                                <td>@item.ExpectedDeliveryDate.ToString("dd MMM yyyy")</td>
+                                <td>
+                                    <span class="shipment-status">@item.DeliveryStatus</span>
+                                </td>
+                                <td>
+                                    <div class="shipment-actions">
+                                        <button @onclick="() => EditShipment(item)">Edit</button>
+                                        <button @onclick="() => DeleteShipment(item.ShipmentId)">Delete</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="shipment-footer">
+            <span>PETROFLOW LOGISTICS DATABASE</span>
+            <span>REGISTERED SHIPMENTS: @shipments.Count</span>
+        </div>
+    </section>
+
+</div>
+
+<style>
+.shipment-page { color:#242930; }
+.shipment-header { background:#17191d; color:#fff; padding:30px 34px; display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; border:1px solid #30343a; margin-bottom:15px; }
+.shipment-eyebrow { display:block; color:#9299a2; font-size:10px; font-weight:800; letter-spacing:1.8px; margin-bottom:9px; }
+.shipment-header h1 { font-size:29px; font-weight:700; letter-spacing:-1px; margin:0 0 7px; }
+.shipment-header p { color:#aeb4bc; font-size:13px; margin:0; }
+.shipment-header-code { border-left:1px solid #555b63; padding:5px 0 5px 20px; }
+.shipment-header-code span,.shipment-header-code strong { display:block; }
+.shipment-header-code span { color:#9da4ad; font-size:9px; letter-spacing:1.3px; }
+.shipment-header-code strong { font-size:22px; margin-top:5px; }
+.shipment-summary { display:grid; grid-template-columns:repeat(4,1fr); gap:11px; margin-bottom:17px; }
+.shipment-summary-item { background:#fff; border:1px solid #dfe2e6; padding:17px 18px; }
+.shipment-summary-item span { display:block; color:#77808a; font-size:9px; font-weight:800; letter-spacing:1px; }
+.shipment-summary-item strong { display:block; color:#252a30; font-size:25px; margin:7px 0 2px; }
+.shipment-summary-item small { color:#9299a2; font-size:10px; }
+.shipment-entry-panel,.shipment-register-panel { background:#fff; border:1px solid #dfe2e6; padding:25px; margin-bottom:17px; }
+.shipment-section-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:15px; border-bottom:1px solid #e7e9ec; padding-bottom:18px; margin-bottom:21px; }
+.shipment-section-heading h2 { font-size:20px; font-weight:700; margin:0 0 5px; }
+.shipment-section-heading p { color:#858c95; font-size:12px; margin:0; }
+.shipment-section-index { font-size:27px; font-weight:700; color:#d5d9de; }
+.shipment-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:17px; }
+.shipment-field-wide { grid-column:span 2; }
+.shipment-field label { display:block; color:#626b75; font-size:10px; font-weight:800; letter-spacing:1px; margin-bottom:8px; }
+.shipment-field input,.shipment-field select { width:100%; min-height:42px; padding:10px 12px; border:1px solid #d9dde2; background:#fafafa; color:#2b3036; font-size:12px; border-radius:0; outline:none; }
+.shipment-field input:focus,.shipment-field select:focus { border-color:#7c91a4; background:#fff; }
+.shipment-route-preview { display:grid; grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr); align-items:center; gap:12px; padding:16px 18px; background:#f1f2f3; border:1px solid #dfe2e6; margin-top:21px; }
+.shipment-route-point span { display:block; color:#858c95; font-size:9px; font-weight:800; letter-spacing:1px; margin-bottom:5px; }
+.shipment-route-point strong { display:block; color:#30363d; font-size:13px; overflow-wrap:anywhere; }
+.shipment-route-line { height:1px; background:#9ca4ad; position:relative; }
+.shipment-route-line:after { content:""; position:absolute; right:0; top:-3px; width:7px; height:7px; border-top:1px solid #7d8791; border-right:1px solid #7d8791; transform:rotate(45deg); }
+.shipment-route-destination { text-align:right; }
+.shipment-form-actions { display:flex; gap:9px; flex-wrap:wrap; margin-top:19px; }
+.shipment-primary-button,.shipment-secondary-button { padding:11px 17px; font-size:11px; font-weight:700; border:1px solid #252a30; cursor:pointer; }
+.shipment-primary-button { color:#fff; background:#202329; }
+.shipment-secondary-button { color:#343a42; background:#fff; border-color:#d4d8dd; }
+.shipment-primary-button:hover { background:#3b424b; }
+.shipment-secondary-button:hover { background:#f1f2f3; }
+.shipment-message { margin-top:15px; padding:11px 13px; background:#f2f3f4; border:1px solid #dfe2e6; color:#515b66; font-size:12px; }
+.shipment-record-total { text-align:right; }
+.shipment-record-total strong { display:block; font-size:24px; }
+.shipment-record-total span { color:#858c95; font-size:9px; letter-spacing:1px; }
+.shipment-table-wrap { overflow-x:auto; }
+.shipment-table { width:100%; min-width:1050px; border-collapse:collapse; }
+.shipment-table th { background:#f0f1f2; color:#69717b; font-size:9px; letter-spacing:.8px; text-align:left; padding:13px 10px; white-space:nowrap; border-bottom:1px solid #dfe2e6; }
+.shipment-table td { padding:13px 10px; color:#5e6670; font-size:11px; white-space:nowrap; border-bottom:1px solid #eceef0; }
+.shipment-reference { color:#858c95 !important; font-weight:700; }
+.shipment-transport { color:#343b43 !important; font-weight:700; }
+.shipment-status { display:inline-block; background:#eef0f2; color:#535e69; padding:6px 8px; font-size:9px; font-weight:800; }
+.shipment-actions { display:flex; gap:5px; }
+.shipment-actions button { background:#fff; border:1px solid #d8dce1; padding:6px 9px; color:#46515c; font-size:10px; cursor:pointer; }
+.shipment-actions button:hover { background:#f0f2f4; }
+.shipment-empty { text-align:center; padding:50px 15px; border:1px dashed #d8dce1; }
+.shipment-empty span { font-size:10px; font-weight:800; letter-spacing:1.3px; color:#858c95; }
+.shipment-empty h3 { color:#343a42; font-size:18px; margin:10px 0 5px; }
+.shipment-empty p { color:#9299a2; font-size:12px; margin:0; }
+.shipment-footer { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; border-top:1px solid #e7e9ec; margin-top:16px; padding-top:13px; color:#9299a2; font-size:9px; letter-spacing:1px; }
+@@media(max-width:850px) { .shipment-summary { grid-template-columns:repeat(2,1fr); } }
+@@media(max-width:600px) { .shipment-header { padding:23px 19px; } .shipment-header h1 { font-size:24px; } .shipment-summary { grid-template-columns:1fr 1fr; } .shipment-entry-panel,.shipment-register-panel { padding:18px; } .shipment-form-grid { grid-template-columns:1fr; } .shipment-field-wide { grid-column:span 1; } .shipment-route-preview { grid-template-columns:1fr; } .shipment-route-line { width:45px; } .shipment-route-destination { text-align:left; } }
+</style>
+
+@code {
+    private int procurementId;
+    private int editingShipmentId;
+
+    private string transportType = "";
+    private string origin = "";
+    private string destination = "";
+    private string deliveryStatus = "Pending";
+    private string message = "";
+
+    private DateTime dispatchDate = DateTime.Today;
+    private DateTime expectedDeliveryDate = DateTime.Today;
+
+    private bool isEditing;
+
+    private List<ShipmentModel> shipments = new();
+    private List<ProcurementModel> procurements = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            procurements = await ProcurementService.GetProcurements();
+            shipments = await ShipmentService.GetShipments();
+        }
+        catch (Exception ex)
+        {
+            message = "Database error: " + ex.Message;
+        }
+    }
+
+    private async Task SaveShipment()
+    {
+        if (procurementId <= 0 ||
+            string.IsNullOrWhiteSpace(transportType) ||
+            string.IsNullOrWhiteSpace(origin) ||
+            string.IsNullOrWhiteSpace(destination))
+        {
+            message = "Please complete all required fields.";
+            return;
+        }
+
+        if (expectedDeliveryDate.Date < dispatchDate.Date)
+        {
+            message = "Expected delivery date cannot be before dispatch date.";
+            return;
+        }
+
+        try
+        {
+            ShipmentModel shipment = new ShipmentModel
+            {
+                ShipmentId = editingShipmentId,
+                ProcurementId = procurementId,
+                TransportType = transportType,
+                Origin = origin,
+                Destination = destination,
+                DispatchDate = dispatchDate,
+                ExpectedDeliveryDate = expectedDeliveryDate,
+                DeliveryStatus = deliveryStatus
+            };
+
+            if (isEditing)
+            {
+                await ShipmentService.UpdateShipment(shipment);
+                message = "Shipment updated successfully!";
+            }
+            else
+            {
+                await ShipmentService.AddShipment(shipment);
+                message = "Shipment registered successfully!";
+            }
+
+            ClearForm();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            message = "Error: " + ex.Message;
+        }
+    }
+
+    private void EditShipment(ShipmentModel item)
+    {
+        editingShipmentId = item.ShipmentId;
+        procurementId = item.ProcurementId;
+        transportType = item.TransportType;
+        origin = item.Origin;
+        destination = item.Destination;
+        dispatchDate = item.DispatchDate;
+        expectedDeliveryDate = item.ExpectedDeliveryDate;
+        deliveryStatus = item.DeliveryStatus;
+
+        isEditing = true;
+        message = "Editing shipment ID: " + item.ShipmentId;
+    }
+
+    private async Task DeleteShipment(int id)
+    {
+        try
+        {
+            await ShipmentService.DeleteShipment(id);
+            message = "Shipment deleted successfully!";
+
+            if (editingShipmentId == id)
+                ClearForm();
+
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            message = "Delete error: " + ex.Message;
+        }
+    }
+
+    private void ClearForm()
+    {
+        procurementId = 0;
+        editingShipmentId = 0;
+        transportType = "";
+        origin = "";
+        destination = "";
+        deliveryStatus = "Pending";
+        dispatchDate = DateTime.Today;
+        expectedDeliveryDate = DateTime.Today;
+        isEditing = false;
+    }
+}
